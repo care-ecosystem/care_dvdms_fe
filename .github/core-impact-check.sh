@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 process.on("uncaughtException", (e) => {
-  console.log(`::error::${e.message}`);
+  console.log(`::error::Script: ${e.message}`);
   process.exit(1);
 });
 
@@ -75,23 +75,23 @@ const coreConfig = ["vite.config.mts", "vite.config.ts"]
   .map((f) => path.join(core, f))
   .find(fs.existsSync);
 const coreShared = coreConfig ? sharedOf(coreConfig) : [];
-if (!coreShared.length) fail("Could not read the shared modules of core.");
+if (!coreShared.length) fail("Shared modules: could not read the shared modules of core.");
 const pluginVersions = versionsOf("package.json");
 const coreVersions = versionsOf(path.join(core, "package.json"));
 const pluginConfig = ["vite.config.ts", "vite.config.mjs", "vite.config.mts", "vite.config.js"].find(fs.existsSync);
-if (!pluginConfig) fail("Could not find the Vite config of the plugin.");
+if (!pluginConfig) fail("Shared modules: could not find the Vite config of the plugin.");
 const pluginShared = pluginConfig ? sharedOf(pluginConfig) : [];
-if (!pluginShared.length) fail("Could not read the shared modules of the plugin.");
+if (!pluginShared.length) fail("Shared modules: could not read the shared modules of the plugin.");
 for (const name of pluginShared) {
   if (!coreShared.includes(name)) {
-    fail(`Shared module "${name}" is not shared by core.`);
+    fail(`Shared modules: ${name} is shared by the plugin but not by core.`);
   } else if (!major(pluginVersions[name]) || !major(coreVersions[name])) {
     fail(
-      `Shared module "${name}": cannot read the version (plugin ${pluginVersions[name]}, core ${coreVersions[name]}).`,
+      `Shared modules: cannot read the version of ${name} (plugin ${pluginVersions[name]}, core ${coreVersions[name]}).`,
     );
   } else if (major(pluginVersions[name]) !== major(coreVersions[name])) {
     fail(
-      `Shared module "${name}": plugin ${pluginVersions[name]}, core ${coreVersions[name]} (different major version).`,
+      `Shared modules: ${name} is ${pluginVersions[name]} in the plugin and ${coreVersions[name]} in core (different major version).`,
     );
   }
 }
@@ -102,20 +102,20 @@ const coreComponents = objectKeys(types, /type\s+SupportedPluginComponents\s*=/)
 const coreExtensions = strings(
   types.match(/type SupportedPluginExtensions =\s*([^;]+);/)?.[1] ?? "",
 );
-if (!coreComponents.length) fail("Could not read the plugin components of core.");
+if (!coreComponents.length) fail("Manifest: could not read the plugin components of core.");
 
 const manifest = read("src/manifest.tsx");
 const manifestComponents = objectKeys(manifest, /\bcomponents\s*:/);
-if (!manifestComponents.length) fail("Could not read the components of the manifest.");
+if (!manifestComponents.length) fail("Manifest: could not read the components of the plugin manifest.");
 for (const name of manifestComponents) {
-  if (!coreComponents.includes(name)) fail(`Component "${name}" is no longer supported by core.`);
+  if (!coreComponents.includes(name)) fail(`Manifest: component ${name} is no longer supported by core.`);
 }
 for (const name of strings(manifest.match(/extends:\s*\[([^\]]*)\]/)?.[1] ?? "")) {
-  if (!coreExtensions.includes(name)) fail(`Extension "${name}" is no longer supported by core.`);
+  if (!coreExtensions.includes(name)) fail(`Manifest: extension ${name} is no longer supported by core.`);
 }
 for (const [, name] of manifest.matchAll(/component:\s*"(\w+)"/g)) {
   if (!new RegExp(`\\b(function|const|class)\\s+${name}\\b`).test(coreSrc)) {
-    fail(`Overridden component "${name}" no longer exists in core.`);
+    fail(`Manifest: overridden component ${name} no longer exists in core.`);
   }
 }
 

@@ -1,7 +1,7 @@
+import { useNavigate } from "@/lib/navigation";
 import { FC, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -187,6 +187,7 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
   locationId,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
   const [currentTab, setCurrentTab] = useState<TabValue>("sent");

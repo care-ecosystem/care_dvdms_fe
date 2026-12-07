@@ -1,7 +1,7 @@
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useQueryParams } from "raviger";
+import { useSearch } from "@tanstack/react-router";
 import {
   FieldArrayWithId,
   UseFormReturn,
@@ -218,7 +218,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
 
-  const [{ issue: issueId }] = useQueryParams<{ issue?: string }>();
+  const { issue } = useSearch({ strict: false }) as { issue?: string | number };
+  // The router JSON-parses search values, so `?issue=123` arrives as a number.
+  const issueId = issue != null ? String(issue) : undefined;
 
   const { data: institute } = useQuery({
     queryKey: ["dvdms_institute", facilityId],

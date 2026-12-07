@@ -1,6 +1,6 @@
+import { useNavigate } from "@/lib/navigation";
 import { FC } from "react";
 import { useTranslation } from "react-i18next";
-import { navigate } from "raviger";
 import { Eye, PackageIcon } from "lucide-react";
 
 import { I18N_NAMESPACE } from "@/lib/constants";
@@ -52,6 +52,7 @@ const RequestOrderTable: FC<RequestOrderTableProps> = ({
   skeletonCount = 5,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
 
   const handleViewDetails = (order: RecordOrder) => {
     navigate(

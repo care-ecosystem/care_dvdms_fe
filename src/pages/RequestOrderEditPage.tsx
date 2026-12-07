@@ -1,7 +1,7 @@
+import { useNavigate, useGoBack } from "@/lib/navigation";
 import { FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,7 +10,6 @@ import { toast } from "sonner";
 
 import { apis } from "@/apis";
 import { I18N_NAMESPACE, LIST_FETCH_LIMIT } from "@/lib/constants";
-import { goBack } from "@/lib/navigation";
 import { dvdmsRecordPath } from "@/lib/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,6 +60,8 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
   recordOrderId,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const goBack = useGoBack();
+  const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
 

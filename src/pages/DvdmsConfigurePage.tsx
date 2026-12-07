@@ -1,3 +1,4 @@
+import { useNavigate, useGoBack } from "@/lib/navigation";
 import {
   FC,
   SyntheticEvent,
@@ -6,7 +7,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -19,7 +19,6 @@ import { apis } from "@/apis";
 import { performSuperBatchRequest } from "@/apis/query";
 import { HttpMethod } from "@/apis/types";
 import { I18N_NAMESPACE } from "@/lib/constants";
-import { goBack } from "@/lib/navigation";
 import { LocationPicker } from "@/components/LocationPicker";
 import { EaushadhiStorePicker } from "@/components/EaushadhiStorePicker";
 import { Button } from "@/components/ui/button";
@@ -88,6 +87,8 @@ type DvdmsConfigurePageProps = {
 
 const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const goBack = useGoBack();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const { data: facility } = useQuery({

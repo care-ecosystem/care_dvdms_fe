@@ -1,7 +1,7 @@
+import { useNavigate } from "@/lib/navigation";
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { toast } from "sonner";
 import {
   Ban,
@@ -185,6 +185,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   recordOrderId,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
 

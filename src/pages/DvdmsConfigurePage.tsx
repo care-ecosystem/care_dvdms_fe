@@ -48,9 +48,11 @@ import {
 } from "@/components/ui/form";
 import {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -507,7 +509,11 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
 
   return (
     <Sheet open onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
+      <SheetContent
+        size="lg"
+        className="overflow-hidden"
+        containerClassName="px-4 space-y-8"
+      >
         <SheetHeader>
           <SheetTitle>{t("dvdms_configuration")}</SheetTitle>
           <SheetDescription>
@@ -515,9 +521,9 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
           </SheetDescription>
         </SheetHeader>
 
-        <div className="px-1 py-5">
-          <Form {...form}>
-            <form onSubmit={onSubmit} className="space-y-8">
+        <Form {...form}>
+          <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+            <SheetBody>
               <div>
                 <h3 className="text-base font-semibold text-gray-900 mb-1">
                   {t("institute_details")}
@@ -540,7 +546,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                             placeholder={t(
                               "eaushadhi_institute_id_placeholder",
                             )}
-                            className="h-9"
                             {...field}
                             onChange={(e) =>
                               onIdChange(e.target.value, field.onChange)
@@ -563,7 +568,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                         <FormControl>
                           <Input
                             placeholder={t("eaushadhi_user_ref_id_placeholder")}
-                            className="h-9"
                             {...field}
                             onChange={(e) =>
                               onIdChange(e.target.value, field.onChange)
@@ -588,7 +592,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                             placeholder={t(
                               "eaushadhi_institute_name_placeholder",
                             )}
-                            className="h-9"
                             {...field}
                           />
                         </FormControl>
@@ -671,7 +674,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                                 </FormLabel>
                                 <FormControl>
                                   <Input
-                                    className="h-9 bg-gray-50 cursor-default"
+                                    className="bg-gray-50 cursor-default"
                                     readOnly
                                     {...field}
                                   />
@@ -723,7 +726,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                                   value={field.value}
                                 >
                                   <FormControl>
-                                    <SelectTrigger className="w-full h-9">
+                                    <SelectTrigger className="w-full">
                                       <SelectValue
                                         placeholder={t("supplier_placeholder")}
                                       />
@@ -875,29 +878,28 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                   </div>
                 </>
               )}
-
-              <div className="flex justify-end mt-6 gap-3">
-                <SheetClose asChild>
-                  <Button type="button" variant="outline">
-                    {t("cancel")}
-                  </Button>
-                </SheetClose>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={isSaving || isWarningPending}
-                >
-                  {isSaving && <Loader2Icon className="size-4 animate-spin" />}
-                  {isSaving
-                    ? t("saving")
-                    : showMappings
-                      ? t("save_and_close")
-                      : t("save")}
+            </SheetBody>
+            <SheetFooter>
+              <SheetClose asChild>
+                <Button type="button" variant="outline">
+                  {t("cancel")}
                 </Button>
-              </div>
-            </form>
-          </Form>
-        </div>
+              </SheetClose>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={isSaving || isWarningPending}
+              >
+                {isSaving && <Loader2Icon className="size-4 animate-spin" />}
+                {isSaving
+                  ? t("saving")
+                  : showMappings
+                    ? t("save_and_close")
+                    : t("save")}
+              </Button>
+            </SheetFooter>
+          </form>
+        </Form>
         <Dialog
           open={isIdChangeWarningOpen}
           onOpenChange={(open) => !open && cancelIdChange()}

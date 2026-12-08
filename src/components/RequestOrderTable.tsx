@@ -76,7 +76,7 @@ const RequestOrderTable: FC<RequestOrderTableProps> = ({
   }
 
   return (
-    <Table>
+    <Table columnBorders>
       <TableHeader>
         <TableRow>
           <TableHead>{t("name")}</TableHead>
@@ -98,7 +98,7 @@ const RequestOrderTable: FC<RequestOrderTableProps> = ({
               : order.status;
           return (
             <TableRow key={order.id || order.order.id}>
-              <TableCell className="font-medium">{order.name}</TableCell>
+              <TableCell className="font-semibold">{order.name}</TableCell>
               {showIndentNo && (
                 <TableCell>
                   <div className="flex flex-col">
@@ -142,7 +142,7 @@ const RequestOrderTable: FC<RequestOrderTableProps> = ({
               </TableCell>
               <TableCell>
                 <div className="flex flex-col">
-                  <span className="font-medium text-gray-900">
+                  <span className="font-medium">
                     {formatUserName(order.created_by)}
                   </span>
                   <span className="text-xs text-gray-500">
@@ -153,6 +153,7 @@ const RequestOrderTable: FC<RequestOrderTableProps> = ({
               <TableCell>
                 <Button
                   variant="outline"
+                  className="shadow-sm font-semibold text-gray-950"
                   onClick={() => handleViewDetails(order)}
                 >
                   <Eye />

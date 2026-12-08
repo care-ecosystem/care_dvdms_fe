@@ -24,23 +24,19 @@ const DvdmsEntryPage: FC<DvdmsEntryPageProps> = ({ facilityId }) => {
 
   if (isLoading || locationId) {
     return (
-      <div className="md:px-6 py-0 min-w-0">
-        <div className="container mx-auto max-w-6xl space-y-4">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-64 w-full" />
-        </div>
+      <div className="py-4 space-y-4 min-w-0">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
 
   return (
-    <div className="md:px-6 py-0 min-w-0">
-      <div className="container mx-auto max-w-6xl space-y-4">
-        <h1 className="text-xl font-semibold text-gray-900">
-          {t("dvdms_external_supply")}
-        </h1>
-        <DvdmsNotConfigured hasInstitute={!!institute} />
-      </div>
+    <div className="py-4 space-y-4 min-w-0">
+      <h1 className="text-xl font-semibold text-gray-900">
+        {t("dvdms_external_supply")}
+      </h1>
+      <DvdmsNotConfigured hasInstitute={!!institute} />
     </div>
   );
 };

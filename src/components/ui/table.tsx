@@ -8,17 +8,27 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+// Plugin addition (not in core): `columnBorders` puts a separator between columns.
+const ColumnBordersContext = React.createContext(false);
+const COLUMN_BORDER = "border-r last:border-r-0";
+
+function Table({
+  className,
+  columnBorders = false,
+  ...props
+}: React.ComponentProps<"table"> & { columnBorders?: boolean }) {
   return (
     <div
       data-slot="table-container"
       className="relative w-full overflow-x-auto border rounded-md"
     >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+      <ColumnBordersContext.Provider value={columnBorders}>
+        <table
+          data-slot="table"
+          className={cn("w-full caption-bottom text-sm", className)}
+          {...props}
+        />
+      </ColumnBordersContext.Provider>
     </div>
   );
 }
@@ -67,11 +77,13 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  const columnBorders = React.useContext(ColumnBordersContext);
   return (
     <th
       data-slot="table-head"
       className={cn(
         "bg-soft-background text-foreground h-10 min-h-10 px-2 py-1 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        columnBorders && COLUMN_BORDER,
         className,
       )}
       {...props}
@@ -80,11 +92,13 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
 }
 
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+  const columnBorders = React.useContext(ColumnBordersContext);
   return (
     <td
       data-slot="table-cell"
       className={cn(
         "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        columnBorders && COLUMN_BORDER,
         className,
       )}
       {...props}

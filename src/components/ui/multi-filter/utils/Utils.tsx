@@ -350,6 +350,8 @@ const variantMap: Record<string, string> = {
   secondary: "border-gray-300 bg-gray-100 text-gray-900",
   destructive: "border-red-300 bg-red-100 text-red-900",
   blue: "border-blue-300 bg-blue-100 text-blue-900",
+  // Not in core's map, so core's "routine" priority option falls back to grey here.
+  indigo: "border-indigo-300 bg-indigo-100 text-indigo-900",
   green: "border-green-300 bg-green-100 text-green-900",
   yellow: "border-yellow-300 bg-yellow-100/80 text-yellow-900",
   orange: "border-orange-300 bg-orange-100 text-orange-900",

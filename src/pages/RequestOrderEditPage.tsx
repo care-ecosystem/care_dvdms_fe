@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { apis } from "@/apis";
@@ -30,6 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import BackButton from "@/components/BackButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
 import {
@@ -84,7 +86,11 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
 
   const { data: recordOrdersResponse, isLoading: isLoadingRecordOrder } =
     useQuery({
-      queryKey: ["dvdms_record_order_for_request", institute?.id, requestOrderId],
+      queryKey: [
+        "dvdms_record_order_for_request",
+        institute?.id,
+        requestOrderId,
+      ],
       queryFn: () =>
         apis.recordOrders.list(institute!.id, {
           order: requestOrderId,
@@ -145,13 +151,11 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
     (order) => order.id === selectedOrderId,
   );
 
-  const [confirmedStoreId, setConfirmedStoreId] = useState<string | null>(
+  const [confirmedStoreId, setConfirmedStoreId] = useState<string | null>(null);
+  const [confirmedStoreName, setConfirmedStoreName] = useState("");
+  const [confirmedSupplierId, setConfirmedSupplierId] = useState<string | null>(
     null,
   );
-  const [confirmedStoreName, setConfirmedStoreName] = useState("");
-  const [confirmedSupplierId, setConfirmedSupplierId] = useState<
-    string | null
-  >(null);
   const [confirmedWarehouseName, setConfirmedWarehouseName] = useState("");
 
   useEffect(() => {
@@ -250,8 +254,8 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
 
   if (isLoading) {
     return (
-      <div className="md:px-6 py-0 min-w-0">
-        <div className="container mx-auto max-w-5xl space-y-4">
+      <div className="py-4 min-w-0">
+        <div className="container mx-auto max-w-3xl space-y-4">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -260,7 +264,7 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
   }
 
   return (
-    <div className="md:px-6 py-0 min-w-0">
+    <div className="py-4 min-w-0">
       <div className="container mx-auto max-w-5xl">
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
@@ -274,6 +278,10 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
               {t(recordOrder?.status ?? "draft")}
             </Badge>
           </h1>
+          <BackButton variant="outline" size="icon" fallback={returnPath}>
+            <X className="size-5" />
+            <span className="sr-only">{t("close")}</span>
+          </BackButton>
         </div>
         <Form {...form}>
           <form onSubmit={onSubmit} className="space-y-6">
@@ -378,7 +386,9 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                   </div>
                 </div>
 
-                <div className="border-t border-gray-200 pt-4 flex justify-end space-x-3">
+                <Separator className="my-2" />
+
+                <div className="flex justify-end space-x-3">
                   <Button
                     type="button"
                     variant="outline"
@@ -389,7 +399,9 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                   </Button>
                   {confirmedSupplierId && confirmedStoreId ? (
                     <Button type="submit" disabled={isUpdating}>
-                      {isUpdating && <Loader2Icon className="size-4 animate-spin" />}
+                      {isUpdating && (
+                        <Loader2Icon className="size-4 animate-spin" />
+                      )}
                       {isUpdating ? t("saving") : t("save")}
                       <ShortcutBadge actionId="enter-action" />
                     </Button>
@@ -399,7 +411,9 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                       disabled={!selectedOrder || isConfirming}
                       onClick={() => confirmSupplier()}
                     >
-                      {isConfirming && <Loader2Icon className="size-4 animate-spin" />}
+                      {isConfirming && (
+                        <Loader2Icon className="size-4 animate-spin" />
+                      )}
                       {isConfirming ? t("confirming") : t("confirm")}
                     </Button>
                   )}

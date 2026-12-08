@@ -6,6 +6,7 @@ import { ChevronLeft, FileWarning, Loader2Icon, Printer } from "lucide-react";
 import { apis } from "@/apis";
 import { I18N_NAMESPACE, LIST_FETCH_LIMIT } from "@/lib/constants";
 import {
+  cn,
   formatDate,
   formatLookupId,
   formatQuantity,
@@ -245,7 +246,12 @@ const PrintRequestOrderPage: FC<PrintRequestOrderPageProps> = ({
             )}
 
             <div className="mt-4">
-              <Table className="[&_td]:whitespace-normal [&_th]:whitespace-normal">
+              <Table
+                columnBorders
+                className={cn(
+                  "[&_td]:whitespace-normal [&_th]:whitespace-normal",
+                )}
+              >
                 <TableHeader>
                   <TableRow>
                     <TableHead rowSpan={2}>{t("product")}</TableHead>

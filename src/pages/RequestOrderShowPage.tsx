@@ -155,6 +155,13 @@ const listAllRecordOrderProductMappings = async (
 
 const SUGGESTION_OPTION_PREFIX = "suggestion:";
 
+/**
+ * DVDMS reuses an item id for different drugs (they differ by brand id), so
+ * the id alone cannot key or identify a catalogue option.
+ */
+const drugOptionValue = (id: string | number, brandId: string | number) =>
+  `${id}:${brandId}`;
+
 const lookupDrugToSelection = (drug: DvdmsLookupDrug): RecordItemOrderDrug => ({
   id: String(drug.hstnum_item_id),
   name: drug.hststr_item_name,
@@ -1000,7 +1007,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
 
   if (isLoading || isSupplyRequestsLoading) {
     return (
-      <div className="md:px-6 py-0 space-y-4 min-w-0">
+      <div className="md:px-6 py-4 space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-4 min-w-0">
             <Skeleton className="size-9 shrink-0 rounded-md" />
@@ -1068,7 +1075,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     ].includes(recordOrderStatus);
 
   return (
-    <div className="md:px-6 py-0 space-y-4 min-w-0">
+    <div className="md:px-6 py-4 space-y-4 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-4 min-w-0">
           <BackButton
@@ -1355,751 +1362,724 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         </CardContent>
       </Card>
 
-      <div className="mt-2 pb-4">
+      <div className="pb-4">
         <NavTabs
+          className="w-full mt-2"
+          tabContentClassName="mt-2"
           tabs={{
             "requested-items": {
               label: t("requested_items"),
               component: (
-                <Card className="border-none rounded-lg">
-                  <CardContent className="space-y-4 p-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-gray-950">
-                        {t("drug_list_mapping")}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t("drug_list_mapping_description")}
-                      </p>
-                    </div>
+                <div className="section space-y-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-950">
+                      {t("drug_list_mapping")}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {t("drug_list_mapping_description")}
+                    </p>
+                  </div>
 
-                    <div className="space-y-4">
-                      {isRequestedItemsLoading ? (
-                        <TableSkeleton count={5} />
-                      ) : tableItems.length > 0 ? (
-                        <>
-                          <Table
-                            className={cn(
-                              "min-w-[44rem]",
-                              !isViewOnlyStatus && "table-fixed",
-                            )}
-                          >
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead rowSpan={2} className="w-[22%]">
-                                  {t("product")}
-                                </TableHead>
-                                <TableHead rowSpan={2} className="w-[15%]">
-                                  {t("category")}
-                                </TableHead>
-                                <TableHead rowSpan={2} className="w-[12%]">
-                                  {t("qty")}
-                                </TableHead>
-                                <TableHead
-                                  colSpan={3}
-                                  className="w-[51%] text-center border-b"
-                                >
-                                  {t("dvdms_drug_details")}
-                                </TableHead>
-                              </TableRow>
-                              <TableRow>
-                                <TableHead className="w-[17%]">
-                                  {t("group")}
-                                  {!isViewOnlyStatus && (
-                                    <span className="text-red-500">*</span>
-                                  )}
-                                </TableHead>
-                                <TableHead className="w-[17%]">
-                                  {t("subgroup")}
-                                </TableHead>
-                                <TableHead className="w-[17%]">
-                                  {t("drug_name")}
-                                  {!isViewOnlyStatus && (
-                                    <span className="text-red-500">*</span>
-                                  )}
-                                </TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {tableItems.map((item) => {
-                                const selectedDrugId =
-                                  selectedDrugs[item.id]?.id ?? "";
-                                const readOnlyDrug =
-                                  existingItemBySupplyRequestId.get(item.id)
-                                    ?.drug ?? selectedDrugs[item.id];
-                                const readOnlyGroupId = parseLookupId(
-                                  readOnlyDrug?.group_id,
-                                );
-                                const readOnlySubgroupId = parseLookupId(
-                                  readOnlyDrug?.sub_group_id,
-                                );
+                  {isRequestedItemsLoading ? (
+                    <TableSkeleton count={5} />
+                  ) : tableItems.length > 0 ? (
+                    <>
+                      <Table
+                        columnBorders
+                        className={cn(
+                          "min-w-[44rem]",
+                          !isViewOnlyStatus && "table-fixed",
+                        )}
+                      >
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead rowSpan={2} className="w-[22%]">
+                              {t("product")}
+                            </TableHead>
+                            <TableHead rowSpan={2} className="w-[15%]">
+                              {t("category")}
+                            </TableHead>
+                            <TableHead rowSpan={2} className="w-[12%]">
+                              {t("qty")}
+                            </TableHead>
+                            <TableHead
+                              colSpan={3}
+                              className="w-[51%] text-center border-b"
+                            >
+                              {t("dvdms_drug_details")}
+                            </TableHead>
+                          </TableRow>
+                          <TableRow>
+                            <TableHead className="w-[17%]">
+                              {t("group")}
+                              {!isViewOnlyStatus && (
+                                <span className="text-red-500">*</span>
+                              )}
+                            </TableHead>
+                            <TableHead className="w-[17%]">
+                              {t("subgroup")}
+                            </TableHead>
+                            <TableHead className="w-[17%]">
+                              {t("drug_name")}
+                              {!isViewOnlyStatus && (
+                                <span className="text-red-500">*</span>
+                              )}
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {tableItems.map((item) => {
+                            const selectedDrugId =
+                              selectedDrugs[item.id]?.id ?? "";
+                            const selectedDrugOptionValue = selectedDrugs[
+                              item.id
+                            ]
+                              ? drugOptionValue(
+                                  selectedDrugId,
+                                  selectedDrugs[item.id]!.brand_id,
+                                )
+                              : "";
+                            const readOnlyDrug =
+                              existingItemBySupplyRequestId.get(item.id)
+                                ?.drug ?? selectedDrugs[item.id];
+                            const readOnlyGroupId = parseLookupId(
+                              readOnlyDrug?.group_id,
+                            );
+                            const readOnlySubgroupId = parseLookupId(
+                              readOnlyDrug?.sub_group_id,
+                            );
 
-                                const selectedGroupId =
-                                  selectedGroupBySupplyRequestId[item.id];
-                                const selectedSubgroupId =
-                                  selectedSubgroupBySupplyRequestId[item.id];
-                                const subgroupOptions =
-                                  selectedGroupId !== undefined
-                                    ? (subgroupsByGroupId[selectedGroupId] ??
-                                      [])
-                                    : [];
-                                const isSubgroupsLoading =
-                                  selectedGroupId !== undefined &&
-                                  loadingSubgroupGroupIds.has(selectedGroupId);
-                                const drugsCacheKey =
-                                  selectedGroupId !== undefined
-                                    ? drugsKey(
-                                        selectedGroupId,
-                                        selectedSubgroupId,
-                                      )
-                                    : undefined;
-                                const catalogDrugOptions =
-                                  drugsCacheKey !== undefined
-                                    ? (drugsByGroupAndSubgroup[drugsCacheKey] ??
-                                      [])
-                                    : [];
-                                const isDrugsLoading =
-                                  drugsCacheKey !== undefined &&
-                                  loadingDrugKeys.has(drugsCacheKey);
+                            const selectedGroupId =
+                              selectedGroupBySupplyRequestId[item.id];
+                            const selectedSubgroupId =
+                              selectedSubgroupBySupplyRequestId[item.id];
+                            const subgroupOptions =
+                              selectedGroupId !== undefined
+                                ? (subgroupsByGroupId[selectedGroupId] ?? [])
+                                : [];
+                            const isSubgroupsLoading =
+                              selectedGroupId !== undefined &&
+                              loadingSubgroupGroupIds.has(selectedGroupId);
+                            const drugsCacheKey =
+                              selectedGroupId !== undefined
+                                ? drugsKey(selectedGroupId, selectedSubgroupId)
+                                : undefined;
+                            const catalogDrugOptions =
+                              drugsCacheKey !== undefined
+                                ? (drugsByGroupAndSubgroup[drugsCacheKey] ?? [])
+                                : [];
+                            const isDrugsLoading =
+                              drugsCacheKey !== undefined &&
+                              loadingDrugKeys.has(drugsCacheKey);
 
-                                const defaultMapping =
-                                  defaultMappingBySupplyRequestId.get(item.id);
+                            const defaultMapping =
+                              defaultMappingBySupplyRequestId.get(item.id);
 
-                                const mappingSources: {
-                                  mapping: DvdmsProductMapping;
-                                  heading: string;
-                                }[] = defaultMapping
-                                  ? [
-                                      {
-                                        mapping: defaultMapping,
-                                        heading: t("default_mapping"),
-                                      },
-                                    ]
-                                  : [];
-                                const suggestionOption = (
-                                  source: (typeof mappingSources)[number],
-                                  label: string,
-                                ) => ({
-                                  label,
-                                  value: `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}`,
-                                  group: source.heading,
-                                });
+                            const mappingSources: {
+                              mapping: DvdmsProductMapping;
+                              heading: string;
+                            }[] = defaultMapping
+                              ? [
+                                  {
+                                    mapping: defaultMapping,
+                                    heading: t("default_mapping"),
+                                  },
+                                ]
+                              : [];
+                            const suggestionOption = (
+                              source: (typeof mappingSources)[number],
+                              label: string,
+                            ) => ({
+                              label,
+                              value: `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}`,
+                              group: source.heading,
+                            });
 
-                                const suggestionFromOptionValue = (
-                                  value: string,
-                                ) =>
-                                  value.startsWith(SUGGESTION_OPTION_PREFIX)
-                                    ? mappingSources.find(
-                                        (source) =>
-                                          `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}` ===
-                                          value,
-                                      )?.mapping
-                                    : undefined;
+                            const suggestionFromOptionValue = (
+                              value: string,
+                            ) =>
+                              value.startsWith(SUGGESTION_OPTION_PREFIX)
+                                ? mappingSources.find(
+                                    (source) =>
+                                      `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}` ===
+                                      value,
+                                  )?.mapping
+                                : undefined;
 
-                                const appliedSuggestion = selectedDrugId
-                                  ? mappingSources.find(
-                                      (source) =>
-                                        source.mapping.eaushadhi_drug_details
-                                          .id === selectedDrugId,
-                                    )?.mapping
-                                  : undefined;
-                                const appliedSuggestionOptionValue =
-                                  appliedSuggestion &&
-                                  `${SUGGESTION_OPTION_PREFIX}${appliedSuggestion.id}`;
+                            const appliedSuggestion = selectedDrugId
+                              ? mappingSources.find(
+                                  (source) =>
+                                    source.mapping.eaushadhi_drug_details.id ===
+                                      selectedDrugId &&
+                                    String(
+                                      source.mapping.eaushadhi_drug_details
+                                        .brand_id,
+                                    ) === selectedDrugs[item.id]?.brand_id,
+                                )?.mapping
+                              : undefined;
+                            const appliedSuggestionOptionValue =
+                              appliedSuggestion &&
+                              `${SUGGESTION_OPTION_PREFIX}${appliedSuggestion.id}`;
 
-                                const applySuggestion = (
-                                  mapping: DvdmsProductMapping,
-                                ) => {
-                                  const drug = mapping.eaushadhi_drug_details;
+                            const applySuggestion = (
+                              mapping: DvdmsProductMapping,
+                            ) => {
+                              const drug = mapping.eaushadhi_drug_details;
+                              const groupId = parseLookupId(drug.group_id);
+                              const subgroupId = parseLookupId(
+                                drug.sub_group_id,
+                              );
+                              setSelectedGroupBySupplyRequestId((prev) => ({
+                                ...prev,
+                                [item.id]: groupId,
+                              }));
+                              setSelectedSubgroupBySupplyRequestId((prev) => ({
+                                ...prev,
+                                [item.id]: subgroupId,
+                              }));
+                              setSelectedDrugs((prev) => ({
+                                ...prev,
+                                [item.id]: drug,
+                              }));
+                              if (groupId !== undefined) {
+                                ensureSubgroupsLoaded(groupId);
+                                ensureDrugsLoaded(groupId, subgroupId);
+                              }
+                            };
+
+                            const groupAutocompleteOptions = [
+                              ...mappingSources
+                                .map((source) => {
+                                  const groupId = parseLookupId(
+                                    source.mapping.eaushadhi_drug_details
+                                      .group_id,
+                                  );
+                                  return groupId === undefined
+                                    ? undefined
+                                    : suggestionOption(
+                                        source,
+                                        groupLabel(groupId),
+                                      );
+                                })
+                                .filter((option) => !!option),
+                              ...(lookupGroupsData ?? []).map((group) => ({
+                                label: group.hststrGroupName,
+                                value: String(group.hstnumGroupId),
+                                group: t("dvdms_groups"),
+                              })),
+                            ];
+                            if (
+                              selectedGroupId !== undefined &&
+                              !groupAutocompleteOptions.some(
+                                (option) =>
+                                  option.value === String(selectedGroupId),
+                              )
+                            ) {
+                              groupAutocompleteOptions.push({
+                                label: groupLabel(selectedGroupId),
+                                value: String(selectedGroupId),
+                                group: t("dvdms_groups"),
+                              });
+                            }
+
+                            const subgroupAutocompleteOptions = [
+                              ...mappingSources
+                                .map((source) => {
+                                  const drug =
+                                    source.mapping.eaushadhi_drug_details;
                                   const groupId = parseLookupId(drug.group_id);
                                   const subgroupId = parseLookupId(
                                     drug.sub_group_id,
                                   );
-                                  setSelectedGroupBySupplyRequestId((prev) => ({
-                                    ...prev,
-                                    [item.id]: groupId,
-                                  }));
-                                  setSelectedSubgroupBySupplyRequestId(
-                                    (prev) => ({
-                                      ...prev,
-                                      [item.id]: subgroupId,
-                                    }),
-                                  );
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: drug,
-                                  }));
-                                  if (groupId !== undefined) {
-                                    ensureSubgroupsLoaded(groupId);
-                                    ensureDrugsLoaded(groupId, subgroupId);
-                                  }
-                                };
-
-                                const groupAutocompleteOptions = [
-                                  ...mappingSources
-                                    .map((source) => {
-                                      const groupId = parseLookupId(
-                                        source.mapping.eaushadhi_drug_details
-                                          .group_id,
+                                  return groupId === undefined ||
+                                    subgroupId === undefined
+                                    ? undefined
+                                    : suggestionOption(
+                                        source,
+                                        subgroupLabel(groupId, subgroupId),
                                       );
-                                      return groupId === undefined
-                                        ? undefined
-                                        : suggestionOption(
-                                            source,
-                                            groupLabel(groupId),
-                                          );
-                                    })
-                                    .filter((option) => !!option),
-                                  ...(lookupGroupsData ?? []).map((group) => ({
-                                    label: group.hststrGroupName,
-                                    value: String(group.hstnumGroupId),
-                                    group: t("dvdms_groups"),
-                                  })),
-                                ];
-                                if (
-                                  selectedGroupId !== undefined &&
-                                  !groupAutocompleteOptions.some(
-                                    (option) =>
-                                      option.value === String(selectedGroupId),
-                                  )
-                                ) {
-                                  groupAutocompleteOptions.push({
-                                    label: groupLabel(selectedGroupId),
-                                    value: String(selectedGroupId),
-                                    group: t("dvdms_groups"),
-                                  });
-                                }
+                                })
+                                .filter((option) => !!option),
+                              ...subgroupOptions.map((subgroup) => ({
+                                label: subgroup.hststrSubgroupName,
+                                value: String(subgroup.hstnumSubgroupId),
+                                group: t("dvdms_subgroups"),
+                              })),
+                            ];
+                            if (
+                              selectedSubgroupId !== undefined &&
+                              !subgroupAutocompleteOptions.some(
+                                (option) =>
+                                  option.value === String(selectedSubgroupId),
+                              )
+                            ) {
+                              subgroupAutocompleteOptions.push({
+                                label:
+                                  selectedGroupId !== undefined
+                                    ? subgroupLabel(
+                                        selectedGroupId,
+                                        selectedSubgroupId,
+                                      )
+                                    : String(selectedSubgroupId),
+                                value: String(selectedSubgroupId),
+                                group: t("dvdms_subgroups"),
+                              });
+                            }
 
-                                const subgroupAutocompleteOptions = [
-                                  ...mappingSources
-                                    .map((source) => {
-                                      const drug =
-                                        source.mapping.eaushadhi_drug_details;
-                                      const groupId = parseLookupId(
-                                        drug.group_id,
-                                      );
-                                      const subgroupId = parseLookupId(
-                                        drug.sub_group_id,
-                                      );
-                                      return groupId === undefined ||
-                                        subgroupId === undefined
-                                        ? undefined
-                                        : suggestionOption(
-                                            source,
-                                            subgroupLabel(groupId, subgroupId),
-                                          );
-                                    })
-                                    .filter((option) => !!option),
-                                  ...subgroupOptions.map((subgroup) => ({
-                                    label: subgroup.hststrSubgroupName,
-                                    value: String(subgroup.hstnumSubgroupId),
-                                    group: t("dvdms_subgroups"),
-                                  })),
-                                ];
-                                if (
-                                  selectedSubgroupId !== undefined &&
-                                  !subgroupAutocompleteOptions.some(
-                                    (option) =>
-                                      option.value ===
-                                      String(selectedSubgroupId),
-                                  )
-                                ) {
-                                  subgroupAutocompleteOptions.push({
-                                    label:
-                                      selectedGroupId !== undefined
-                                        ? subgroupLabel(
-                                            selectedGroupId,
-                                            selectedSubgroupId,
-                                          )
-                                        : String(selectedSubgroupId),
-                                    value: String(selectedSubgroupId),
-                                    group: t("dvdms_subgroups"),
-                                  });
-                                }
+                            const drugAutocompleteOptions = [
+                              ...mappingSources.map((source) =>
+                                suggestionOption(
+                                  source,
+                                  source.mapping.eaushadhi_drug_details.name,
+                                ),
+                              ),
+                              ...catalogDrugOptions.map((drug) => ({
+                                label: drug.hststr_item_name,
+                                value: drugOptionValue(
+                                  drug.hstnum_item_id,
+                                  drug.hstnum_itembrand_id ??
+                                    drug.hstnum_item_id,
+                                ),
+                                group: t("dvdms_drugs"),
+                              })),
+                            ];
+                            if (
+                              selectedDrugOptionValue &&
+                              !drugAutocompleteOptions.some(
+                                (option) =>
+                                  option.value === selectedDrugOptionValue,
+                              )
+                            ) {
+                              drugAutocompleteOptions.push({
+                                label:
+                                  selectedDrugs[item.id]?.name ??
+                                  selectedDrugId,
+                                value: selectedDrugOptionValue,
+                                group: t("dvdms_drugs"),
+                              });
+                            }
 
-                                const drugAutocompleteOptions = [
-                                  ...mappingSources.map((source) =>
-                                    suggestionOption(
-                                      source,
-                                      source.mapping.eaushadhi_drug_details
-                                        .name,
-                                    ),
-                                  ),
-                                  ...catalogDrugOptions.map((drug) => ({
-                                    label: drug.hststr_item_name,
-                                    value: String(drug.hstnum_item_id),
-                                    group: t("dvdms_drugs"),
-                                  })),
-                                ];
-                                if (
-                                  selectedDrugId &&
-                                  !drugAutocompleteOptions.some(
-                                    (option) => option.value === selectedDrugId,
-                                  )
-                                ) {
-                                  drugAutocompleteOptions.push({
-                                    label:
-                                      selectedDrugs[item.id]?.name ??
-                                      selectedDrugId,
-                                    value: selectedDrugId,
-                                    group: t("dvdms_drugs"),
-                                  });
-                                }
+                            const handleGroupChange = (value: string) => {
+                              const suggestion =
+                                suggestionFromOptionValue(value);
+                              if (suggestion) {
+                                applySuggestion(suggestion);
+                                return;
+                              }
+                              const groupId = value ? Number(value) : undefined;
+                              setSelectedGroupBySupplyRequestId((prev) => ({
+                                ...prev,
+                                [item.id]: groupId,
+                              }));
+                              setSelectedSubgroupBySupplyRequestId((prev) => ({
+                                ...prev,
+                                [item.id]: undefined,
+                              }));
+                              setSelectedDrugs((prev) => ({
+                                ...prev,
+                                [item.id]: undefined,
+                              }));
+                              if (groupId !== undefined)
+                                ensureSubgroupsLoaded(groupId);
+                            };
 
-                                const handleGroupChange = (value: string) => {
-                                  const suggestion =
-                                    suggestionFromOptionValue(value);
-                                  if (suggestion) {
-                                    applySuggestion(suggestion);
-                                    return;
-                                  }
-                                  const groupId = value
-                                    ? Number(value)
-                                    : undefined;
-                                  setSelectedGroupBySupplyRequestId((prev) => ({
-                                    ...prev,
-                                    [item.id]: groupId,
-                                  }));
-                                  setSelectedSubgroupBySupplyRequestId(
-                                    (prev) => ({
-                                      ...prev,
-                                      [item.id]: undefined,
-                                    }),
-                                  );
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: undefined,
-                                  }));
-                                  if (groupId !== undefined)
-                                    ensureSubgroupsLoaded(groupId);
-                                };
+                            const handleSubgroupChange = (value: string) => {
+                              const suggestion =
+                                suggestionFromOptionValue(value);
+                              if (suggestion) {
+                                applySuggestion(suggestion);
+                                return;
+                              }
+                              if (selectedGroupId === undefined) return;
+                              const subgroupId = value
+                                ? Number(value)
+                                : undefined;
+                              setSelectedSubgroupBySupplyRequestId((prev) => ({
+                                ...prev,
+                                [item.id]: subgroupId,
+                              }));
+                              setSelectedDrugs((prev) => ({
+                                ...prev,
+                                [item.id]: undefined,
+                              }));
+                              ensureDrugsLoaded(selectedGroupId, subgroupId);
+                            };
 
-                                const handleSubgroupChange = (
-                                  value: string,
-                                ) => {
-                                  const suggestion =
-                                    suggestionFromOptionValue(value);
-                                  if (suggestion) {
-                                    applySuggestion(suggestion);
-                                    return;
-                                  }
-                                  if (selectedGroupId === undefined) return;
-                                  const subgroupId = value
-                                    ? Number(value)
-                                    : undefined;
-                                  setSelectedSubgroupBySupplyRequestId(
-                                    (prev) => ({
-                                      ...prev,
-                                      [item.id]: subgroupId,
-                                    }),
-                                  );
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: undefined,
-                                  }));
-                                  ensureDrugsLoaded(
-                                    selectedGroupId,
-                                    subgroupId,
-                                  );
-                                };
+                            const handleCatalogDrugChange = (value: string) => {
+                              if (!value) {
+                                setSelectedDrugs((prev) => ({
+                                  ...prev,
+                                  [item.id]: undefined,
+                                }));
+                                return;
+                              }
+                              const suggestion =
+                                suggestionFromOptionValue(value);
+                              if (suggestion) {
+                                applySuggestion(suggestion);
+                                return;
+                              }
+                              const drug = catalogDrugOptions.find(
+                                (option) =>
+                                  drugOptionValue(
+                                    option.hstnum_item_id,
+                                    option.hstnum_itembrand_id ??
+                                      option.hstnum_item_id,
+                                  ) === value,
+                              );
+                              if (!drug) return;
+                              setSelectedDrugs((prev) => ({
+                                ...prev,
+                                [item.id]: lookupDrugToSelection(drug),
+                              }));
+                            };
 
-                                const handleCatalogDrugChange = (
-                                  value: string,
-                                ) => {
-                                  if (!value) {
-                                    setSelectedDrugs((prev) => ({
-                                      ...prev,
-                                      [item.id]: undefined,
-                                    }));
-                                    return;
-                                  }
-                                  const suggestion =
-                                    suggestionFromOptionValue(value);
-                                  if (suggestion) {
-                                    applySuggestion(suggestion);
-                                    return;
-                                  }
-                                  const drug = catalogDrugOptions.find(
-                                    (option) =>
-                                      String(option.hstnum_item_id) === value,
-                                  );
-                                  if (!drug) return;
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: lookupDrugToSelection(drug),
-                                  }));
-                                };
-
-                                return (
-                                  <TableRow key={item.id}>
-                                    <TableCell className="align-top whitespace-normal break-words">
+                            return (
+                              <TableRow key={item.id}>
+                                <TableCell className="align-top whitespace-normal break-words">
+                                  <div className="text-xs text-gray-500 mb-3">
+                                    {" "}
+                                  </div>
+                                  {item.item.name}
+                                  <div className="text-xs text-gray-500 mt-1">
+                                    {" "}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="align-top whitespace-normal break-words">
+                                  <div className="text-xs text-gray-500 mb-3">
+                                    {" "}
+                                  </div>
+                                  {item.item.category?.title ?? "—"}
+                                  <div className="text-xs text-gray-500 mt-1">
+                                    {" "}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="align-top whitespace-normal">
+                                  <div className="text-xs text-gray-500 mb-3">
+                                    {" "}
+                                  </div>
+                                  <span className="whitespace-nowrap">
+                                    {formatQuantity(item.quantity)}
+                                  </span>{" "}
+                                  <span className="break-words">
+                                    {item.item.base_unit?.display}
+                                  </span>
+                                  <div className="text-xs text-gray-500 mt-1">
+                                    {" "}
+                                  </div>
+                                </TableCell>
+                                {isViewOnlyStatus ? (
+                                  <>
+                                    <TableCell className="align-top">
                                       <div className="text-xs text-gray-500 mb-3">
                                         {" "}
                                       </div>
-                                      {item.item.name}
+                                      <div className="whitespace-normal break-words">
+                                        {readOnlyGroupId !== undefined
+                                          ? groupLabel(readOnlyGroupId)
+                                          : formatLookupId(
+                                              readOnlyDrug?.group_id,
+                                            )}
+                                      </div>
                                       <div className="text-xs text-gray-500 mt-1">
-                                        {" "}
+                                        {readOnlyGroupId !== undefined
+                                          ? `${t("group_id")}: ${readOnlyGroupId}`
+                                          : " "}
                                       </div>
                                     </TableCell>
-                                    <TableCell className="align-top whitespace-normal break-words">
+                                    <TableCell className="align-top">
                                       <div className="text-xs text-gray-500 mb-3">
                                         {" "}
                                       </div>
-                                      {item.item.category?.title ?? "—"}
+                                      {/* DVDMS sends "0" for no subgroup. */}
+                                      <div className="whitespace-normal break-words">
+                                        {readOnlyGroupId !== undefined &&
+                                        readOnlySubgroupId !== undefined
+                                          ? subgroupLabel(
+                                              readOnlyGroupId,
+                                              readOnlySubgroupId,
+                                            )
+                                          : "—"}
+                                      </div>
                                       <div className="text-xs text-gray-500 mt-1">
-                                        {" "}
+                                        {readOnlySubgroupId !== undefined
+                                          ? `${t("sub_group_id")}: ${readOnlySubgroupId}`
+                                          : " "}
                                       </div>
                                     </TableCell>
-                                    <TableCell className="align-top whitespace-normal">
+                                    <TableCell className="align-top">
                                       <div className="text-xs text-gray-500 mb-3">
                                         {" "}
                                       </div>
-                                      <span className="whitespace-nowrap">
-                                        {formatQuantity(item.quantity)}
-                                      </span>{" "}
-                                      <span className="break-words">
-                                        {item.item.base_unit?.display}
-                                      </span>
+                                      <div
+                                        className="whitespace-normal break-words"
+                                        title={readOnlyDrug?.name}
+                                      >
+                                        {readOnlyDrug?.name ?? "—"}
+                                      </div>
                                       <div className="text-xs text-gray-500 mt-1">
-                                        {" "}
+                                        {readOnlyDrug
+                                          ? `${t("drug_id")}: ${readOnlyDrug.id}`
+                                          : " "}
                                       </div>
                                     </TableCell>
-                                    {isViewOnlyStatus ? (
-                                      <>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="whitespace-normal break-words">
-                                            {readOnlyGroupId !== undefined
-                                              ? groupLabel(readOnlyGroupId)
-                                              : formatLookupId(
-                                                  readOnlyDrug?.group_id,
-                                                )}
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {readOnlyGroupId !== undefined
-                                              ? `${t("group_id")}: ${readOnlyGroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          {/* DVDMS sends "0" for no subgroup. */}
-                                          <div className="whitespace-normal break-words">
-                                            {readOnlyGroupId !== undefined &&
-                                            readOnlySubgroupId !== undefined
-                                              ? subgroupLabel(
-                                                  readOnlyGroupId,
-                                                  readOnlySubgroupId,
-                                                )
-                                              : "—"}
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {readOnlySubgroupId !== undefined
-                                              ? `${t("sub_group_id")}: ${readOnlySubgroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div
-                                            className="whitespace-normal break-words"
-                                            title={readOnlyDrug?.name}
-                                          >
-                                            {readOnlyDrug?.name ?? "—"}
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {readOnlyDrug
-                                              ? `${t("drug_id")}: ${readOnlyDrug.id}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="w-full min-w-0">
-                                            <Autocomplete
-                                              className="h-8 w-full"
-                                              value={
-                                                selectedGroupId !== undefined
-                                                  ? String(selectedGroupId)
-                                                  : ""
-                                              }
-                                              selectedOptionValue={
-                                                appliedSuggestionOptionValue
-                                              }
-                                              onChange={handleGroupChange}
-                                              onOpenChange={(open) => {
-                                                if (open) ensureGroupsLoaded();
-                                              }}
-                                              isLoading={isLookupGroupsLoading}
-                                              disabled={!institute?.id}
-                                              placeholder="—"
-                                              inputPlaceholder={t(
-                                                "search_group",
-                                              )}
-                                              noOptionsMessage={t(
-                                                "no_groups_found",
-                                              )}
-                                              options={groupAutocompleteOptions}
-                                            />
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {selectedGroupId !== undefined
-                                              ? `${t("group_id")}: ${selectedGroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="w-full min-w-0">
-                                            <Autocomplete
-                                              className="h-8 w-full"
-                                              value={
-                                                selectedSubgroupId !== undefined
-                                                  ? String(selectedSubgroupId)
-                                                  : ""
-                                              }
-                                              selectedOptionValue={
-                                                appliedSuggestionOptionValue
-                                              }
-                                              onChange={handleSubgroupChange}
-                                              onOpenChange={(open) => {
-                                                if (
-                                                  open &&
-                                                  selectedGroupId !== undefined
-                                                )
-                                                  ensureSubgroupsLoaded(
-                                                    selectedGroupId,
-                                                  );
-                                              }}
-                                              isLoading={isSubgroupsLoading}
-                                              disabled={
-                                                selectedGroupId === undefined
-                                              }
-                                              placeholder="—"
-                                              inputPlaceholder={t(
-                                                "search_subgroup",
-                                              )}
-                                              noOptionsMessage={t(
-                                                "no_subgroups_found",
-                                              )}
-                                              options={
-                                                subgroupAutocompleteOptions
-                                              }
-                                            />
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {selectedSubgroupId !== undefined
-                                              ? `${t("sub_group_id")}: ${selectedSubgroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="w-full min-w-0">
-                                            <Autocomplete
-                                              className="h-8 w-full"
-                                              value={selectedDrugId}
-                                              selectedOptionValue={
-                                                appliedSuggestionOptionValue
-                                              }
-                                              onChange={handleCatalogDrugChange}
-                                              onOpenChange={(open) => {
-                                                if (
-                                                  open &&
-                                                  selectedGroupId !== undefined
-                                                )
-                                                  ensureDrugsLoaded(
-                                                    selectedGroupId,
-                                                    selectedSubgroupId,
-                                                  );
-                                              }}
-                                              isLoading={isDrugsLoading}
-                                              disabled={
-                                                selectedGroupId === undefined
-                                              }
-                                              placeholder="—"
-                                              inputPlaceholder={t(
-                                                "search_drug",
-                                              )}
-                                              noOptionsMessage={t(
-                                                "no_drugs_found",
-                                              )}
-                                              options={drugAutocompleteOptions}
-                                            />
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {selectedDrugId
-                                              ? `${t("drug_id")}: ${selectedDrugId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                      </>
-                                    )}
-                                  </TableRow>
-                                );
-                              })}
-                            </TableBody>
-                          </Table>
+                                  </>
+                                ) : (
+                                  <>
+                                    <TableCell className="align-top">
+                                      <div className="text-xs text-gray-500 mb-3">
+                                        {" "}
+                                      </div>
+                                      <div className="w-full min-w-0">
+                                        <Autocomplete
+                                          className="h-8 w-full"
+                                          value={
+                                            selectedGroupId !== undefined
+                                              ? String(selectedGroupId)
+                                              : ""
+                                          }
+                                          selectedOptionValue={
+                                            appliedSuggestionOptionValue
+                                          }
+                                          onChange={handleGroupChange}
+                                          onOpenChange={(open) => {
+                                            if (open) ensureGroupsLoaded();
+                                          }}
+                                          isLoading={isLookupGroupsLoading}
+                                          disabled={!institute?.id}
+                                          placeholder="—"
+                                          inputPlaceholder={t("search_group")}
+                                          noOptionsMessage={t(
+                                            "no_groups_found",
+                                          )}
+                                          options={groupAutocompleteOptions}
+                                        />
+                                      </div>
+                                      <div className="text-xs text-gray-500 mt-1">
+                                        {selectedGroupId !== undefined
+                                          ? `${t("group_id")}: ${selectedGroupId}`
+                                          : " "}
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="align-top">
+                                      <div className="text-xs text-gray-500 mb-3">
+                                        {" "}
+                                      </div>
+                                      <div className="w-full min-w-0">
+                                        <Autocomplete
+                                          className="h-8 w-full"
+                                          value={
+                                            selectedSubgroupId !== undefined
+                                              ? String(selectedSubgroupId)
+                                              : ""
+                                          }
+                                          selectedOptionValue={
+                                            appliedSuggestionOptionValue
+                                          }
+                                          onChange={handleSubgroupChange}
+                                          onOpenChange={(open) => {
+                                            if (
+                                              open &&
+                                              selectedGroupId !== undefined
+                                            )
+                                              ensureSubgroupsLoaded(
+                                                selectedGroupId,
+                                              );
+                                          }}
+                                          isLoading={isSubgroupsLoading}
+                                          disabled={
+                                            selectedGroupId === undefined
+                                          }
+                                          placeholder="—"
+                                          inputPlaceholder={t(
+                                            "search_subgroup",
+                                          )}
+                                          noOptionsMessage={t(
+                                            "no_subgroups_found",
+                                          )}
+                                          options={subgroupAutocompleteOptions}
+                                        />
+                                      </div>
+                                      <div className="text-xs text-gray-500 mt-1">
+                                        {selectedSubgroupId !== undefined
+                                          ? `${t("sub_group_id")}: ${selectedSubgroupId}`
+                                          : " "}
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="align-top">
+                                      <div className="text-xs text-gray-500 mb-3">
+                                        {" "}
+                                      </div>
+                                      <div className="w-full min-w-0">
+                                        <Autocomplete
+                                          className="h-8 w-full"
+                                          value={selectedDrugOptionValue}
+                                          selectedOptionValue={
+                                            appliedSuggestionOptionValue
+                                          }
+                                          onChange={handleCatalogDrugChange}
+                                          onOpenChange={(open) => {
+                                            if (
+                                              open &&
+                                              selectedGroupId !== undefined
+                                            )
+                                              ensureDrugsLoaded(
+                                                selectedGroupId,
+                                                selectedSubgroupId,
+                                              );
+                                          }}
+                                          isLoading={isDrugsLoading}
+                                          disabled={
+                                            selectedGroupId === undefined
+                                          }
+                                          placeholder="—"
+                                          inputPlaceholder={t("search_drug")}
+                                          noOptionsMessage={t("no_drugs_found")}
+                                          options={drugAutocompleteOptions}
+                                        />
+                                      </div>
+                                      <div className="text-xs text-gray-500 mt-1">
+                                        {selectedDrugId
+                                          ? `${t("drug_id")}: ${selectedDrugId}`
+                                          : " "}
+                                      </div>
+                                    </TableCell>
+                                  </>
+                                )}
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
 
-                          {((isDraftStatus && !hasSavedOnce) ||
-                            isEditingItems) && (
-                            <div className="flex justify-end">
-                              <Button
-                                type="button"
-                                onClick={() =>
-                                  handleSupplyDeliveryAction("save")
-                                }
-                                disabled={
-                                  saveItemsMutation.isPending ||
-                                  hasUnselectedDrug
-                                }
-                              >
-                                {t("save")}
-                                <ShortcutBadge actionId="submit-action" />
-                              </Button>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <EmptyState
-                          title={t("no_items_found")}
-                          icon={<Box className="text-primary size-6" />}
-                        />
-                      )}
-
-                      {isApprovable &&
-                        hasSavedOnce &&
-                        hasMoreSupplyRequests && (
-                          <div className="flex justify-center">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() =>
-                                loadBalanceSupplyRequestsMutation.mutate()
-                              }
-                              disabled={
-                                loadBalanceSupplyRequestsMutation.isPending
-                              }
-                            >
-                              {t("show_balance_products")}
-                            </Button>
-                          </div>
-                        )}
-
-                      {isPendingStatus && !isEditingItems && (
-                        <div className="flex flex-col sm:flex-row gap-3 justify-between bg-white p-4 sm:items-center border border-gray-200 rounded-md">
-                          <div className="flex flex-col gap-2">
-                            <p className="font-bold">
-                              {t("confirm_and_send_to_dvdms")}
-                            </p>
-                            <span className="text-sm text-gray-500">
-                              {t("confirm_and_send_to_dvdms_description")}
-                            </span>
-                          </div>
-                          <div className="flex flex-col-reverse sm:flex-row gap-2 shrink-0">
-                            <Button
-                              type="button"
-                              className="w-full sm:w-auto"
-                              onClick={() =>
-                                approveRecordOrderMutation.mutate()
-                              }
-                              disabled={
-                                !recordItemOrdersData ||
-                                !recordItemOrdersData?.results?.length ||
-                                approveRecordOrderMutation.isPending
-                              }
-                            >
-                              {t("send_order_to_dvdms")}
-                              <ShortcutBadge actionId="link-order-eaushadhi" />
-                            </Button>
-                          </div>
+                      {((isDraftStatus && !hasSavedOnce) || isEditingItems) && (
+                        <div className="flex justify-end">
+                          <Button
+                            type="button"
+                            onClick={() => handleSupplyDeliveryAction("save")}
+                            disabled={
+                              saveItemsMutation.isPending || hasUnselectedDrug
+                            }
+                          >
+                            {t("save")}
+                            <ShortcutBadge actionId="submit-action" />
+                          </Button>
                         </div>
                       )}
+                    </>
+                  ) : (
+                    <EmptyState
+                      title={t("no_items_found")}
+                      icon={<Box className="text-primary size-6" />}
+                    />
+                  )}
+
+                  {isApprovable && hasSavedOnce && hasMoreSupplyRequests && (
+                    <div className="flex justify-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          loadBalanceSupplyRequestsMutation.mutate()
+                        }
+                        disabled={loadBalanceSupplyRequestsMutation.isPending}
+                      >
+                        {t("show_balance_products")}
+                      </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  )}
+
+                  {isPendingStatus && !isEditingItems && (
+                    <div className="flex flex-col sm:flex-row gap-3 justify-between bg-white p-4 sm:items-center border border-gray-200 rounded-md">
+                      <div className="flex flex-col gap-2">
+                        <p className="font-bold">
+                          {t("confirm_and_send_to_dvdms")}
+                        </p>
+                        <span className="text-sm text-gray-500">
+                          {t("confirm_and_send_to_dvdms_description")}
+                        </span>
+                      </div>
+                      <div className="flex flex-col-reverse sm:flex-row gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          className="w-full sm:w-auto"
+                          onClick={() => approveRecordOrderMutation.mutate()}
+                          disabled={
+                            !recordItemOrdersData ||
+                            !recordItemOrdersData?.results?.length ||
+                            approveRecordOrderMutation.isPending
+                          }
+                        >
+                          {t("send_order_to_dvdms")}
+                          <ShortcutBadge actionId="link-order-eaushadhi" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               ),
             },
             "dvdms-issues": {
               label: t("issues_from_eaushadhi"),
               component: (
-                <Card className="border-none rounded-lg">
-                  <CardContent className="space-y-4 p-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-gray-950">
-                        {t("issues_from_eaushadhi")}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t("issues_from_eaushadhi_description")}
-                      </p>
-                    </div>
+                <div className="section space-y-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-950">
+                      {t("issues_from_eaushadhi")}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {t("issues_from_eaushadhi_description")}
+                    </p>
+                  </div>
 
-                    {isIssuesLoading ? (
-                      <TableSkeleton count={3} />
-                    ) : dvdmsIssues.length > 0 ? (
-                      <DvdmsIssuesTable
-                        facilityId={facilityId}
-                        locationId={locationId}
-                        instituteId={institute?.id}
-                        recordOrder={recordOrder}
-                        issues={dvdmsIssues}
-                        recordBasePath={recordBasePath}
-                      />
-                    ) : isAwaitingFirstIssue &&
-                      fetchInwardsMutation.isPending ? (
-                      <EmptyState
-                        icon={
-                          <Loader2Icon className="text-primary size-6 animate-spin" />
-                        }
-                        title={t("fetching_issues")}
-                        description={t("fetching_issues_description")}
-                      />
-                    ) : (
-                      <EmptyState
-                        icon={<Inbox className="text-primary size-6" />}
-                        title={t("no_issues_found")}
-                        description={t("no_issues_found_description")}
-                      />
-                    )}
-                  </CardContent>
-                </Card>
+                  {isIssuesLoading ? (
+                    <TableSkeleton count={3} />
+                  ) : dvdmsIssues.length > 0 ? (
+                    <DvdmsIssuesTable
+                      facilityId={facilityId}
+                      locationId={locationId}
+                      instituteId={institute?.id}
+                      recordOrder={recordOrder}
+                      issues={dvdmsIssues}
+                      recordBasePath={recordBasePath}
+                    />
+                  ) : isAwaitingFirstIssue && fetchInwardsMutation.isPending ? (
+                    <EmptyState
+                      icon={
+                        <Loader2Icon className="text-primary size-6 animate-spin" />
+                      }
+                      title={t("fetching_issues")}
+                      description={t("fetching_issues_description")}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={<Inbox className="text-primary size-6" />}
+                      title={t("no_issues_found")}
+                      description={t("no_issues_found_description")}
+                    />
+                  )}
+                </div>
               ),
             },
             "order-summary": {
               label: t("order_summary"),
               component: (
-                <Card className="border-none rounded-lg">
-                  <CardContent className="space-y-4 p-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-gray-950">
-                        {t("order_summary")}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t("order_summary_description")}
-                      </p>
-                    </div>
+                <div className="section space-y-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-950">
+                      {t("order_summary")}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {t("order_summary_description")}
+                    </p>
+                  </div>
 
-                    <OrderSummaryTable
-                      requestOrderId={requestOrderId}
-                      deliveryOrderIds={deliveryOrderIds}
-                      isDeliveryOrdersLoading={isInwardsLoading}
-                    />
-                  </CardContent>
-                </Card>
+                  <OrderSummaryTable
+                    requestOrderId={requestOrderId}
+                    deliveryOrderIds={deliveryOrderIds}
+                    isDeliveryOrdersLoading={isInwardsLoading}
+                  />
+                </div>
               ),
             },
           }}

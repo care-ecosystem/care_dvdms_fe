@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Command,
   CommandEmpty,
@@ -311,8 +312,8 @@ export const LocationPicker: FC<LocationPickerProps> = ({
                   <div className="p-6 space-y-3">
                     {Array.from({ length: 3 }).map((_, i) => (
                       <div key={i} className="flex items-center gap-3">
-                        <div className="h-4 w-4 rounded bg-gray-200 animate-pulse" />
-                        <div className="h-4 w-3/4 rounded bg-gray-200 animate-pulse" />
+                        <Skeleton className="h-4 w-4 rounded" />
+                        <Skeleton className="h-4 w-3/4 rounded" />
                       </div>
                     ))}
                   </div>
@@ -344,7 +345,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
                       key={location.id}
                       value={location.name}
                       onSelect={() => handleLocationSelect(location)}
-                      className="flex items-center justify-between px-3 py-3 cursor-pointer transition-colors duration-150 border-b border-gray-200 last:border-b-0"
+                      className="flex items-center justify-between px-3 py-3 cursor-pointer hover:bg-gray-50 hover:text-gray-900 transition-colors duration-150 border-b border-gray-200 last:border-b-0"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="flex-shrink-0">

@@ -23,7 +23,7 @@ export interface RequestOrder {
   category: string;
   priority: string;
   reason: string;
-  destination: RequestOrderOrganization | null;
+  destination: RequestOrderOrganization;
   supplier: RequestOrderOrganization | null;
   origin: RequestOrderOrganization | null;
   tags: TagConfig[];
@@ -67,6 +67,7 @@ export const REQUEST_ORDER_STATUS_VARIANTS: Record<
 > = {
   draft: "secondary",
   pending: "yellow",
+  in_progress: "indigo",
   approved: "indigo",
   completed: "green",
   rejected: "destructive",

@@ -21,8 +21,23 @@ import {
 } from "@/types/supplyDelivery";
 
 type OrderSummaryTableProps = {
-  facilityId: string;
   requestOrderId: string;
+  deliveryOrderIds: string[];
+  isDeliveryOrdersLoading?: boolean;
+};
+
+const listAllSupplyDeliveries = async (orderId: string) => {
+  const deliveries: SupplyDeliveryListItem[] = [];
+  for (let offset = 0; ; offset += LIST_FETCH_LIMIT) {
+    const page = await apis.supplyDeliveries.list({
+      order: orderId,
+      limit: LIST_FETCH_LIMIT,
+      offset,
+    });
+    deliveries.push(...page.results);
+    if (page.results.length === 0 || deliveries.length >= page.count) break;
+  }
+  return deliveries;
 };
 
 type SummaryRow = {
@@ -45,8 +60,9 @@ const countsAsReceived = (delivery: SupplyDeliveryListItem) =>
  * requested quantity.
  */
 const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
-  facilityId,
   requestOrderId,
+  deliveryOrderIds,
+  isDeliveryOrdersLoading = false,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
 
@@ -60,13 +76,10 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
   });
 
   const { data: deliveries, isLoading: isLoadingDeliveries } = useQuery({
-    queryKey: ["supplyDeliveries", facilityId, requestOrderId],
-    queryFn: () =>
-      apis.supplyDeliveries.list({
-        facility: facilityId,
-        request_order: requestOrderId,
-        limit: LIST_FETCH_LIMIT,
-      }),
+    queryKey: ["supplyDeliveries", deliveryOrderIds],
+    queryFn: async () =>
+      (await Promise.all(deliveryOrderIds.map(listAllSupplyDeliveries))).flat(),
+    enabled: deliveryOrderIds.length > 0,
   });
 
   const rows = useMemo<SummaryRow[]>(() => {
@@ -83,7 +96,7 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
     );
     const unrequested: SummaryRow[] = [];
 
-    for (const delivery of deliveries?.results ?? []) {
+    for (const delivery of deliveries ?? []) {
       if (!countsAsReceived(delivery)) continue;
 
       const quantity = toQuantity(delivery.supplied_item_quantity);
@@ -109,7 +122,7 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
     return [...byRequestId.values(), ...unrequested];
   }, [supplyRequests, deliveries]);
 
-  if (isLoadingRequests || isLoadingDeliveries) {
+  if (isLoadingRequests || isLoadingDeliveries || isDeliveryOrdersLoading) {
     return <TableSkeleton count={3} />;
   }
 

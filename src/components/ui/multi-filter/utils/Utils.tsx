@@ -1,7 +1,15 @@
 import React from "react";
 
-import { isSameDay, subDays, subMonths, subWeeks, subYears } from "date-fns";
+import {
+  addDays,
+  isSameDay,
+  subDays,
+  subMonths,
+  subWeeks,
+  subYears,
+} from "date-fns";
 
+import type { FilterFieldConfig } from "@/components/ui/filters";
 import { GenericSelectedBadge } from "@/components/ui/multi-filter/genericFilter";
 
 // Generic color palette for cycling through options
@@ -35,7 +43,6 @@ export interface FilterUser {
   username: string;
   first_name: string;
   last_name: string;
-  profile_picture_url?: string;
 }
 
 export type FilterValues = string[] | FilterDateRange | FilterUser[];
@@ -44,13 +51,18 @@ export type FilterMode = "single" | "multi";
 
 export type DateFilterMeta = {
   presetOptions?: DateRangeOption[];
+  minDate?: Date;
+  maxDate?: Date;
+};
+export type FacilityUserFilterMeta = {
+  facilityId?: string;
 };
 
-export type FilterConfig = {
+export interface BaseFilterConfig {
   key: string;
   label: string;
-  type: "command" | "date" | "facility_user";
   options: FilterOption[];
+  placeholder?: string;
   icon?: React.ReactNode;
   operationKey?: string;
   renderSelected?: (
@@ -60,10 +72,45 @@ export type FilterConfig = {
   ) => React.ReactNode;
   getOperations?: (selected: FilterValues) => Operation[];
   mode?: FilterMode;
+  optionSize?: FilterFieldConfig["optionSize"];
   disableClear?: boolean;
   showColorIndicators?: boolean;
-  meta?: DateFilterMeta;
-};
+}
+
+export interface CommandFilterConfig extends BaseFilterConfig {
+  type: "command";
+  meta?: undefined;
+}
+
+export interface DateFilterConfig extends BaseFilterConfig {
+  type: "date";
+  meta: DateFilterMeta;
+}
+
+export interface FacilityUserFilterConfig extends BaseFilterConfig {
+  type: "facility_user";
+  meta: FacilityUserFilterMeta;
+}
+
+export type FilterConfig =
+  CommandFilterConfig | DateFilterConfig | FacilityUserFilterConfig;
+
+/**
+ * Whether a filter's picker takes one value. Picking it applies the value and
+ * closes the picker, as a select does, so the picker has no Done button.
+ * Multi-select pickers stay open until Done. Tags and locations always take
+ * several values. A date takes one range: a preset, or a custom range once
+ * it is applied (opening the calendar is not a pick).
+ */
+export function isSingleSelectFilter(filter: FilterConfig): boolean {
+  switch (filter.type) {
+    case "command":
+      return filter.mode !== "multi";
+    case "facility_user":
+    case "date":
+      return true;
+  }
+}
 
 export interface OperationConfig {
   selectedOperation: Operation | null;
@@ -107,9 +154,10 @@ export type Operation = {
 function defaultRenderSelected(selected: FilterValues) {
   const selectedValues = selected as string[];
   if (typeof selectedValues[0] === "string") {
+    const option = selectedValues[0];
     return (
       <GenericSelectedBadge
-        selectedValue={selectedValues[0]}
+        selectedValue={option}
         selectedLength={selectedValues.length}
       />
     );
@@ -117,25 +165,76 @@ function defaultRenderSelected(selected: FilterValues) {
   return <></>;
 }
 
+function defaultGetOperations(_selected: FilterValues) {
+  return [{ label: "is" }];
+}
+
 export function createFilterConfig(
   key: string,
   label: string,
-  type: FilterConfig["type"],
+  type: "command" | "date" | "facility_user",
   options: FilterOption[],
-  meta: Partial<FilterConfig> & { dateRangeOptions?: DateRangeOption[] } = {},
+  meta?: {
+    renderSelected?: (
+      selected: FilterValues,
+      filter?: FilterConfig,
+      onFilterChange?: (filterKey: string, values: FilterValues) => void,
+    ) => React.ReactNode;
+    getOperations?: (selected: FilterValues) => Operation[];
+    mode?: FilterMode;
+    optionSize?: BaseFilterConfig["optionSize"];
+    icon?: React.ReactNode;
+    dateRangeOptions?: DateRangeOption[];
+    operationKey?: string;
+    disableClear?: boolean;
+    showColorIndicators?: boolean;
+    facilityId?: string;
+  },
 ): FilterConfig {
-  const { dateRangeOptions, ...rest } = meta;
-  return {
-    renderSelected: defaultRenderSelected,
-    getOperations: () => [{ label: "is" }],
-    mode: "single",
-    ...rest,
+  const {
+    renderSelected,
+    getOperations,
+    mode,
+    optionSize,
+    icon,
+    dateRangeOptions,
+    operationKey,
+    disableClear,
+    showColorIndicators,
+    facilityId,
+  } = meta || {};
+  const baseConfig: BaseFilterConfig = {
     key,
     label,
-    type,
     options,
-    meta: type === "date" ? { presetOptions: dateRangeOptions } : undefined,
+    renderSelected: renderSelected || defaultRenderSelected,
+    getOperations: getOperations || defaultGetOperations,
+    mode: mode || "single",
+    optionSize,
+    icon,
+    operationKey,
+    disableClear,
+    showColorIndicators,
   };
+  switch (type) {
+    case "date":
+      return {
+        ...baseConfig,
+        type: "date",
+        meta: { presetOptions: dateRangeOptions },
+      } as DateFilterConfig;
+    case "facility_user":
+      return {
+        ...baseConfig,
+        type: "facility_user",
+        meta: { facilityId },
+      } as FacilityUserFilterConfig;
+    case "command":
+      return {
+        ...baseConfig,
+        type: "command",
+      } as CommandFilterConfig;
+  }
 }
 
 export const longDateRangeOptions: DateRangeOption[] = [
@@ -201,11 +300,55 @@ export const longDateRangeOptions: DateRangeOption[] = [
   },
 ];
 
+export const shortDateRangeOptions: DateRangeOption[] = [
+  {
+    label: "last_week",
+    getDateRange: () => ({
+      from: subDays(new Date(), 7),
+      to: new Date(),
+    }),
+  },
+  {
+    label: "yesterday",
+    getDateRange: () => ({
+      from: subDays(new Date(), 1),
+      to: subDays(new Date(), 1),
+    }),
+  },
+  {
+    label: "today",
+    getDateRange: () => ({
+      from: new Date(),
+      to: new Date(),
+    }),
+  },
+  {
+    label: "tomorrow",
+    getDateRange: () => ({
+      from: addDays(new Date(), 1),
+      to: addDays(new Date(), 1),
+    }),
+  },
+  {
+    label: "next_week",
+    getDateRange: () => ({
+      from: new Date(),
+      to: addDays(new Date(), 7),
+    }),
+  },
+  {
+    label: "next_month",
+    getDateRange: () => ({
+      from: new Date(),
+      to: addDays(new Date(), 30),
+    }),
+  },
+];
+
 const variantMap: Record<string, string> = {
   primary: "border-primary-300 bg-primary-100 text-primary-900",
   secondary: "border-gray-300 bg-gray-100 text-gray-900",
   destructive: "border-red-300 bg-red-100 text-red-900",
-  indigo: "border-indigo-300 bg-indigo-100 text-indigo-900",
   blue: "border-blue-300 bg-blue-100 text-blue-900",
   green: "border-green-300 bg-green-100 text-green-900",
   yellow: "border-yellow-300 bg-yellow-100/80 text-yellow-900",

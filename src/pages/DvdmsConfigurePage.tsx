@@ -507,10 +507,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
 
   return (
     <Sheet open onOpenChange={onOpenChange}>
-      <SheetContent
-        className="w-full sm:max-w-2xl overflow-y-auto"
-        closeLabel={t("close")}
-      >
+      <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
         <SheetHeader>
           <SheetTitle>{t("dvdms_configuration")}</SheetTitle>
           <SheetDescription>
@@ -905,7 +902,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
           open={isIdChangeWarningOpen}
           onOpenChange={(open) => !open && cancelIdChange()}
         >
-          <DialogContent closeLabel={t("close")}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("dvdms_ids_change_title")}</DialogTitle>
               <DialogDescription>
@@ -937,7 +934,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
           open={isMappingWarningOpen}
           onOpenChange={setIsMappingWarningOpen}
         >
-          <DialogContent closeLabel={t("close")}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("dvdms_mapping_change_title")}</DialogTitle>
               <DialogDescription>

@@ -1185,7 +1185,6 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                 </Button>
               </SheetTrigger>
               <SheetContent
-                closeLabel={t("close")}
                 showCloseButton={false}
                 className="flex w-full flex-col sm:max-w-2xl overflow-y-auto"
               >
@@ -1442,7 +1441,6 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                 </Button>
               </SheetTrigger>
               <SheetContent
-                closeLabel={t("close")}
                 showCloseButton={false}
                 className="flex w-full flex-col sm:max-w-2xl overflow-y-auto"
               >
@@ -1722,10 +1720,10 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
             </Table>
             <div className="mt-4 flex justify-center">
               <Pagination
-                totalCount={mappingsCount}
-                page={mappingsPage}
-                perPage={MAPPINGS_PAGE_SIZE}
-                onPageChange={setMappingsPage}
+                data={{ totalCount: mappingsCount }}
+                cPage={mappingsPage}
+                defaultPerPage={MAPPINGS_PAGE_SIZE}
+                onChange={(page) => setMappingsPage(page)}
               />
             </div>
           </>

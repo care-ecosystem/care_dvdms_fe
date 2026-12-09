@@ -1,4 +1,4 @@
-import { Plugin, defineConfig } from "vite";
+import { type Plugin, defineConfig } from "vite";
 import federation from "@originjs/vite-plugin-federation";
 import path from "path";
 import react from "@vitejs/plugin-react-swc";
@@ -43,13 +43,13 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
       "use-sync-external-store/shim/with-selector": path.resolve(
-        __dirname,
+        import.meta.dirname,
         "./src/lib/shims/use-sync-external-store.ts",
       ),
       "use-sync-external-store/shim": path.resolve(
-        __dirname,
+        import.meta.dirname,
         "./src/lib/shims/use-sync-external-store.ts",
       ),
     },

@@ -1490,9 +1490,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                               source: (typeof mappingSources)[number],
                               label: string,
                             ) => ({
-                              label,
+                              // The autocomplete no longer renders group headings.
+                              label: `${source.heading}: ${label}`,
                               value: `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}`,
-                              group: source.heading,
                             });
 
                             const suggestionFromOptionValue = (
@@ -1565,7 +1565,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                               ...(lookupGroupsData ?? []).map((group) => ({
                                 label: group.hststrGroupName,
                                 value: String(group.hstnumGroupId),
-                                group: t("dvdms_groups"),
                               })),
                             ];
                             if (
@@ -1578,7 +1577,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                               groupAutocompleteOptions.push({
                                 label: groupLabel(selectedGroupId),
                                 value: String(selectedGroupId),
-                                group: t("dvdms_groups"),
                               });
                             }
 
@@ -1603,7 +1601,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                               ...subgroupOptions.map((subgroup) => ({
                                 label: subgroup.hststrSubgroupName,
                                 value: String(subgroup.hstnumSubgroupId),
-                                group: t("dvdms_subgroups"),
                               })),
                             ];
                             if (
@@ -1622,7 +1619,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                       )
                                     : String(selectedSubgroupId),
                                 value: String(selectedSubgroupId),
-                                group: t("dvdms_subgroups"),
                               });
                             }
 
@@ -1640,7 +1636,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   drug.hstnum_itembrand_id ??
                                     drug.hstnum_item_id,
                                 ),
-                                group: t("dvdms_drugs"),
                               })),
                             ];
                             if (
@@ -1655,7 +1650,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   selectedDrugs[item.id]?.name ??
                                   selectedDrugId,
                                 value: selectedDrugOptionValue,
-                                group: t("dvdms_drugs"),
                               });
                             }
 

@@ -26,19 +26,26 @@ type OrderSummaryTableProps = {
   isDeliveryOrdersLoading?: boolean;
 };
 
-const listAllSupplyDeliveries = async (orderId: string) => {
-  const deliveries: SupplyDeliveryListItem[] = [];
+const listAll = async <T,>(
+  fetchPage: (offset: number) => Promise<{ count: number; results: T[] }>,
+) => {
+  const rows: T[] = [];
   for (let offset = 0; ; offset += LIST_FETCH_LIMIT) {
-    const page = await apis.supplyDeliveries.list({
+    const page = await fetchPage(offset);
+    rows.push(...page.results);
+    if (page.results.length === 0 || rows.length >= page.count) break;
+  }
+  return rows;
+};
+
+const listAllSupplyDeliveries = (orderId: string) =>
+  listAll((offset) =>
+    apis.supplyDeliveries.list({
       order: orderId,
       limit: LIST_FETCH_LIMIT,
       offset,
-    });
-    deliveries.push(...page.results);
-    if (page.results.length === 0 || deliveries.length >= page.count) break;
-  }
-  return deliveries;
-};
+    }),
+  );
 
 type SummaryRow = {
   key: string;
@@ -69,10 +76,13 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
   const { data: supplyRequests, isLoading: isLoadingRequests } = useQuery({
     queryKey: ["supplyRequests", requestOrderId, "order-summary"],
     queryFn: () =>
-      apis.supplyRequests.list({
-        order: requestOrderId,
-        limit: LIST_FETCH_LIMIT,
-      }),
+      listAll((offset) =>
+        apis.supplyRequests.list({
+          order: requestOrderId,
+          limit: LIST_FETCH_LIMIT,
+          offset,
+        }),
+      ),
   });
 
   const { data: deliveries, isLoading: isLoadingDeliveries } = useQuery({
@@ -84,7 +94,7 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
 
   const rows = useMemo<SummaryRow[]>(() => {
     const byRequestId = new Map<string, SummaryRow>(
-      (supplyRequests?.results ?? []).map((supplyRequest) => [
+      (supplyRequests ?? []).map((supplyRequest) => [
         supplyRequest.id,
         {
           key: supplyRequest.id,

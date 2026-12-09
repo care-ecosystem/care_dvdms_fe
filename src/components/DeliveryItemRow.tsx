@@ -89,32 +89,18 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
           ),
         )
       : undefined;
-  const damagedLimit = Math.max(0, dispatched - readQuantity("quantity_short"));
-  const receivedLimit = Math.max(
-    0,
-    dispatched - readQuantity("quantity_damaged"),
-  );
+  const receivedLimit = Math.max(0, dispatched - toQuantity(watchedDamaged));
+  const damagedLimit = Math.max(0, dispatched - toQuantity(watchedGood));
 
-  const applyDamaged = (value: string) => {
-    const total = readQuantity("quantity_dispatched");
-    const short = readQuantity("quantity_short");
-    const damaged = Math.min(toQuantity(value), Math.max(0, total - short));
-    setField("quantity_damaged", String(damaged));
-    setField("received_quantity", String(total - damaged - short));
-  };
-
-  const applyReceived = (value: string) => {
-    const total = readQuantity("quantity_dispatched");
-    const damaged = readQuantity("quantity_damaged");
-    const received = Math.min(toQuantity(value), Math.max(0, total - damaged));
-    setField("received_quantity", String(received));
-    setField("quantity_short", String(total - damaged - received));
-  };
-
-  // Product and expiry only matter for stock, so a row with nothing received skips them.
-  const requiredWhenReceived = {
-    validate: (value: unknown) =>
-      !!value || readQuantity("received_quantity") === 0,
+  const applyQuantity = (
+    field: "received_quantity" | "quantity_damaged",
+    otherField: "received_quantity" | "quantity_damaged",
+    value: string,
+  ) => {
+    const room = Math.max(0, dispatched - readQuantity(otherField));
+    const quantity = Math.min(toQuantity(value), room);
+    setField(field, String(quantity));
+    setField("quantity_short", String(room - quantity));
   };
 
   return (
@@ -153,7 +139,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
           <FormField
             control={form.control}
             name={`items.${index}.expiry_date`}
-            rules={requiredWhenReceived}
             render={({ field }) => (
               <>
                 <FormControl>
@@ -180,7 +165,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.product_knowledge`}
-          rules={requiredWhenReceived}
           render={({ field }) => (
             <>
               <FormControl>
@@ -223,7 +207,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.received_quantity`}
-          rules={{ required: true, min: 0 }}
           render={({ field }) => (
             <>
               <FormControl>
@@ -234,7 +217,11 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
                   max={receivedLimit}
                   onChange={(event) => {
                     field.onChange(event);
-                    applyReceived(event.target.value);
+                    applyQuantity(
+                      "received_quantity",
+                      "quantity_damaged",
+                      event.target.value,
+                    );
                   }}
                   className={QUANTITY_INPUT_CLASS}
                 />
@@ -250,7 +237,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.quantity_damaged`}
-          rules={{ required: true, min: 0 }}
           render={({ field }) => (
             <>
               <FormControl>
@@ -261,7 +247,11 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
                   max={damagedLimit}
                   onChange={(event) => {
                     field.onChange(event);
-                    applyDamaged(event.target.value);
+                    applyQuantity(
+                      "quantity_damaged",
+                      "received_quantity",
+                      event.target.value,
+                    );
                   }}
                   className={QUANTITY_INPUT_CLASS}
                 />

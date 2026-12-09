@@ -5,6 +5,7 @@ import { useSearch } from "@tanstack/react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   FieldArrayWithId,
+  FieldError,
   FieldErrors,
   Resolver,
   UseFormReturn,
@@ -101,6 +102,7 @@ const deliveryItemSchema = (t: TFunction) =>
   z
     .looseObject({
       received_quantity: z.string(),
+      expiry_date: z.string(),
       product_knowledge: z
         .looseObject({ slug: z.string().optional() })
         .optional(),
@@ -112,6 +114,13 @@ const deliveryItemSchema = (t: TFunction) =>
           code: "custom",
           path: ["product_knowledge"],
           message: t("select_product_required"),
+        });
+      }
+      if (!item.expiry_date) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["expiry_date"],
+          message: t("expiry_date_required"),
         });
       }
     });
@@ -740,7 +749,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       toast.error(
         t("row_error", {
           row: displayedRow,
-          message: errors.items?.[rowIndex]?.product_knowledge?.message,
+          message: (
+            Object.values(errors.items?.[rowIndex] ?? {}) as FieldError[]
+          ).find((error) => error?.message)?.message,
         }),
       );
     };

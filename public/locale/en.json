@@ -473,5 +473,6 @@
   "record_order_mark_failed": "Failed to update record order",
   "entered_in_error": "Entered in Error",
   "select_product_required": "Select a product",
-  "row_error": "Row {{row}}: {{message}}"
+  "row_error": "Row {{row}}: {{message}}",
+  "expiry_date_required": "Expiry date is required"
 }

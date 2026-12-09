@@ -90,17 +90,29 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         )
       : undefined;
   const receivedLimit = Math.max(0, dispatched - toQuantity(watchedDamaged));
-  const damagedLimit = Math.max(0, dispatched - toQuantity(watchedGood));
 
-  const applyQuantity = (
-    field: "received_quantity" | "quantity_damaged",
-    otherField: "received_quantity" | "quantity_damaged",
-    value: string,
-  ) => {
-    const room = Math.max(0, dispatched - readQuantity(otherField));
-    const quantity = Math.min(toQuantity(value), room);
-    setField(field, String(quantity));
-    setField("quantity_short", String(room - quantity));
+  const applyReceived = (value: string) => {
+    const damaged = readQuantity("quantity_damaged");
+    const received = Math.min(
+      toQuantity(value),
+      Math.max(0, dispatched - damaged),
+    );
+    setField("received_quantity", String(received));
+    setField(
+      "quantity_short",
+      String(Math.max(0, dispatched - damaged - received)),
+    );
+  };
+
+  const applyDamaged = (value: string) => {
+    const damaged = Math.min(toQuantity(value), dispatched);
+    const received = Math.min(
+      readQuantity("received_quantity"),
+      dispatched - damaged,
+    );
+    setField("quantity_damaged", String(damaged));
+    setField("received_quantity", String(received));
+    setField("quantity_short", String(dispatched - damaged - received));
   };
 
   return (
@@ -217,11 +229,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
                   max={receivedLimit}
                   onChange={(event) => {
                     field.onChange(event);
-                    applyQuantity(
-                      "received_quantity",
-                      "quantity_damaged",
-                      event.target.value,
-                    );
+                    applyReceived(event.target.value);
                   }}
                   className={QUANTITY_INPUT_CLASS}
                 />
@@ -244,14 +252,10 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
                   {...field}
                   type="number"
                   min={0}
-                  max={damagedLimit}
+                  max={dispatched}
                   onChange={(event) => {
                     field.onChange(event);
-                    applyQuantity(
-                      "quantity_damaged",
-                      "received_quantity",
-                      event.target.value,
-                    );
+                    applyDamaged(event.target.value);
                   }}
                   className={QUANTITY_INPUT_CLASS}
                 />

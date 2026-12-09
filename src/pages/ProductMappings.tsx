@@ -1195,11 +1195,12 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                 size="lg"
                 showCloseButton={false}
                 className="overflow-hidden"
+                containerClassName="px-4 space-y-3"
               >
                 <SheetHeader>
                   <SheetTitle>{t("upload_mapping_csv")}</SheetTitle>
                 </SheetHeader>
-                <SheetBody className="space-y-3">
+                <SheetBody>
                   <p className="text-sm text-gray-500">
                     {t("upload_mapping_csv_subtitle")}
                   </p>
@@ -1452,13 +1453,14 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                 size="lg"
                 showCloseButton={false}
                 className="overflow-hidden"
+                containerClassName="px-4 space-y-4"
               >
                 <SheetHeader>
                   <SheetTitle>
                     {editingId ? t("edit_mapping") : t("add_mapping_manually")}
                   </SheetTitle>
                 </SheetHeader>
-                <SheetBody className="space-y-4">
+                <SheetBody>
                   <div className="space-y-2">
                     <Label>
                       {t("category")}

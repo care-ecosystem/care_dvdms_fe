@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+import { LIST_FETCH_LIMIT } from "@/lib/constants";
 import { ProductKnowledge } from "@/types/productKnowledge";
 
 export function cn(...inputs: ClassValue[]) {
@@ -273,3 +274,16 @@ export const formatName = (
     .map((part) => part?.trim())
     .filter(Boolean)
     .join(" ") || user.username;
+
+/** Reads every page of a paginated list, `LIST_FETCH_LIMIT` rows at a time. */
+export const listAll = async <T>(
+  fetchPage: (offset: number) => Promise<{ count: number; results: T[] }>,
+) => {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += LIST_FETCH_LIMIT) {
+    const page = await fetchPage(offset);
+    rows.push(...page.results);
+    if (page.results.length === 0 || rows.length >= page.count) break;
+  }
+  return rows;
+};

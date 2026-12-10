@@ -16,8 +16,8 @@ export const careExternalOrderPath = (
   `/facility/${facilityId}/locations/${locationId}/inventory/external/orders/outgoing/${requestOrderId}`;
 
 /**
- * Core's print view of the same external order — the DVDMS screens print
- * through it rather than keeping a second layout of their own.
+ * Core's print view of the same external order. The plugin overrides it
+ * (`PrintRequestOrderDvdms`) to add DVDMS data for a DVDMS order.
  */
 export const careExternalOrderPrintPath = (
   facilityId: string,

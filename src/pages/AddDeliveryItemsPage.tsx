@@ -56,6 +56,7 @@ import {
 import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
 import BackButton from "@/components/BackButton";
 import DeliveryItemRow from "@/components/DeliveryItemRow";
+import useDvdmsPermissions from "@/hooks/useDvdmsPermissions";
 import useDvdmsUnits, { packSizeOf } from "@/hooks/useDvdmsUnits";
 import DvdmsIssueStatusBadge from "@/components/DvdmsIssueStatusBadge";
 import {
@@ -249,6 +250,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const { t } = useTranslation(I18N_NAMESPACE);
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
+  const { canManage } = useDvdmsPermissions(facilityId);
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
 
@@ -1261,11 +1263,10 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   /**
    * Acknowledging an issue happens on the backend after the delivery is
    * received, so a failure only shows up on a later poll — as a DVDMS error on
-   * the delivery, or on the issue it belongs to. Toast it once per failure,
+   * the issue it belongs to. Toast it once per failure,
    * keyed on the sync log, so polling does not keep repeating it.
    */
-  const acknowledgementError =
-    recordDeliveryDetail?.meta?.error ?? inwardRecord?.meta?.error;
+  const acknowledgementError = inwardRecord?.meta?.error;
   const notifiedAcknowledgementErrorRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1453,7 +1454,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                   type="button"
                   variant="outline"
                   onClick={() => retryAcknowledgementMutation.mutate()}
-                  disabled={retryAcknowledgementMutation.isPending}
+                  disabled={
+                    !canManage || retryAcknowledgementMutation.isPending
+                  }
                 >
                   <RefreshCw
                     className={cn(

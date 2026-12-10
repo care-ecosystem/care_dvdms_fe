@@ -239,16 +239,6 @@ export const RECORD_INWARD_STATUS_LABELS: Record<RecordInwardStatus, string> = {
   [RecordInwardStatus.fetched]: "fetched",
 };
 
-/** The outcome of the last DVDMS sync against an issue. */
-export interface RecordInwardSyncLog {
-  id: string;
-  sync_type: DvdmsSyncType;
-  request_status: DvdmsSyncRequestStatus;
-  http_status_code: number | null;
-  retry_count: number;
-  error_detail: string | null;
-}
-
 export interface RecordInward {
   id: string;
   eaushadhi_issue_no: string;
@@ -257,7 +247,6 @@ export interface RecordInward {
   outward_record: string;
   eaushadhi_indent_no: string | null;
   sync_log_id: string | null;
-  sync_log: RecordInwardSyncLog | null;
   /** Populated when the last DVDMS sync against this issue failed. */
   meta?: DvdmsSyncMeta | null;
 }
@@ -337,7 +326,7 @@ export interface RecordDeliveryOrder {
   id: string;
   name: string;
   destination: string;
-  supplier: string;
+  supplier: string | null;
 }
 
 export interface RecordDeliveryRecordOrder {
@@ -463,8 +452,6 @@ export interface RecordDeliveryItem {
 
 export interface RecordDeliveryDetail extends RecordDelivery {
   items: RecordDeliveryItem[];
-  /** Populated when acknowledging this delivery to DVDMS failed. */
-  meta?: DvdmsSyncMeta | null;
 }
 
 export interface RecordDeliveryItemPayload {

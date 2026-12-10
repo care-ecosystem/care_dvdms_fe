@@ -2,8 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apis } from "@/apis";
 
-const STALE_TIME = 5 * 60 * 1000;
-
 // Slugs registered by care_dvdms' CareDVDMSPermissions.
 const CAN_USE = "can_use_dvdms_integration";
 const CAN_MANAGE = "can_manage_dvdms_integration";
@@ -21,12 +19,10 @@ export default function useDvdmsPermissions(facilityId: string) {
   const user = useQuery({
     queryKey: ["dvdms_current_user"],
     queryFn: () => apis.users.current(),
-    staleTime: STALE_TIME,
   });
   const facility = useQuery({
     queryKey: ["dvdms_facility", facilityId],
     queryFn: () => apis.facilities.get(facilityId),
-    staleTime: STALE_TIME,
   });
 
   const has = (permission: string) =>

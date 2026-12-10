@@ -5,7 +5,7 @@ import { Box } from "lucide-react";
 
 import { apis } from "@/apis";
 import { I18N_NAMESPACE, LIST_FETCH_LIMIT } from "@/lib/constants";
-import { toQuantity } from "@/lib/utils";
+import { listAll, toQuantity } from "@/lib/utils";
 import { TableSkeleton } from "@/components/SkeletonLoading";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -26,18 +26,6 @@ type OrderSummaryTableProps = {
   requestOrderId: string;
   deliveryOrderIds: string[];
   isDeliveryOrdersLoading?: boolean;
-};
-
-const listAll = async <T,>(
-  fetchPage: (offset: number) => Promise<{ count: number; results: T[] }>,
-) => {
-  const rows: T[] = [];
-  for (let offset = 0; ; offset += LIST_FETCH_LIMIT) {
-    const page = await fetchPage(offset);
-    rows.push(...page.results);
-    if (page.results.length === 0 || rows.length >= page.count) break;
-  }
-  return rows;
 };
 
 const listAllSupplyDeliveries = (orderId: string) =>

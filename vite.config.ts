@@ -3,6 +3,7 @@ import federation from "@originjs/vite-plugin-federation";
 import path from "path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { typstCompilerWasm } from "./plugins/typstCompilerWasm.ts";
 
 // Vite 8's minifier backticks the CSS placeholder that the federation plugin only
 // replaces when quoted: https://github.com/originjs/vite-plugin-federation/issues/740
@@ -40,6 +41,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     react(),
+    typstCompilerWasm(),
   ],
   resolve: {
     alias: {
@@ -54,10 +56,15 @@ export default defineConfig({
       ),
     },
   },
+  worker: {
+    format: "es",
+  },
   build: {
     target: "esnext",
     minify: true,
     cssCodeSplit: false,
+    // The print chunk bundles the Typst compiler client and pdf.js.
+    chunkSizeWarningLimit: 1500,
     modulePreload: { polyfill: false },
     rollupOptions: {
       external: [],

@@ -19,8 +19,7 @@ import {
   ShortcutProvider,
   useShortcutSubContext,
 } from "@/context/ShortcutContext";
-import useDvdmsLocation from "@/hooks/useDvdmsLocation";
-import useDvdmsPermissions from "@/hooks/useDvdmsPermissions";
+import useDvdmsOrder from "@/hooks/useDvdmsOrder";
 import { getRecordOrderName } from "@/utils/pluginConfig";
 
 type RequestOrderShowProps = {
@@ -62,82 +61,17 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
   const { facilityId, locationId, requestOrderId } = props;
 
-  // Without `canUse` the DVDMS lookups would only be denied, so they are
-  // skipped and the page is left to core.
   const {
-    canUse,
     canManage,
-    isLoading: isPermissionsLoading,
-    isError: isPermissionsError,
-  } = useDvdmsPermissions(facilityId);
-
-  // Core's query key, shared with the core page.
-  const {
-    data: requestOrder,
-    isLoading: isOrderLoading,
-    isError: isOrderError,
-  } = useQuery({
-    queryKey: ["requestOrders", requestOrderId],
-    queryFn: () => apis.requestOrders.retrieve(facilityId, requestOrderId),
-  });
-
-  const {
+    isPermissionsLoading,
+    isPermissionsError,
     institute,
-    locationId: storeLocationId,
-    isLoading: isLocationLoading,
-    isError: isStoresError,
-  } = useDvdmsLocation(facilityId, locationId, canUse);
-
-  const {
-    data: supplierMappings,
-    isLoading: isSuppliersLoading,
-    isError: isSuppliersError,
-  } = useQuery({
-    queryKey: ["dvdms_supplier_mappings", institute?.id],
-    queryFn: () => apis.supplierMappings.list(institute!.id),
-    enabled: canUse && !!institute?.id,
-  });
-
-  const {
-    data: recordOrdersData,
-    isLoading: isRecordOrdersLoading,
-    isError: isRecordOrdersError,
-  } = useQuery({
-    queryKey: ["dvdms_record_order_status", institute?.id, requestOrderId],
-    queryFn: () =>
-      apis.recordOrders.list(institute!.id, {
-        order: requestOrderId,
-        limit: LIST_FETCH_LIMIT,
-        ordering: "-created_date",
-      }),
-    enabled: canUse && !!institute?.id,
-  });
-
-  // The core route carries no recordOrderId, so reflect the latest record order.
-  const recordOrder = recordOrdersData?.results?.[0];
-
-  const supplierId = requestOrder?.supplier?.id;
-  const isMappedOrder =
-    storeLocationId === locationId &&
-    !!supplierId &&
-    !!supplierMappings?.results.some(
-      (item) => item.supplier?.id === supplierId,
-    );
-
-  const isDvdmsOrder = canUse && (!!recordOrder || isMappedOrder);
+    recordOrder,
+    recordOrdersLoaded,
+    isDvdmsOrder,
+    isUnverified,
+  } = useDvdmsOrder(facilityId, locationId, requestOrderId);
   const showBar = canManage && isDvdmsOrder;
-
-  // Until the lookups settle, or if one fails, the order may still be a DVDMS
-  // one: keep delivery creation blocked rather than let one through.
-  const isUnverified =
-    isOrderLoading ||
-    isLocationLoading ||
-    isSuppliersLoading ||
-    isRecordOrdersLoading ||
-    isOrderError ||
-    isStoresError ||
-    isSuppliersError ||
-    isRecordOrdersError;
 
   // Only users who can manage DVDMS are held to its flow; until permissions are
   // known, block rather than let one through.
@@ -188,7 +122,7 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
             requestOrderId={requestOrderId}
             instituteId={institute?.id}
             recordOrder={recordOrder}
-            recordOrdersLoaded={!!recordOrdersData}
+            recordOrdersLoaded={recordOrdersLoaded}
           />
         </ShortcutProvider>
       )}

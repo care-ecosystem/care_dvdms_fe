@@ -1,7 +1,7 @@
+import { useNavigate } from "@/lib/navigation";
 import { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { Eye, Loader2Icon, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -63,6 +63,7 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
   recordBasePath,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // Creates the CARE delivery order and its DVDMS record delivery in one

@@ -1,9 +1,10 @@
 import { FC } from "react";
-import { navigate, usePath } from "raviger";
+import { useLocation } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { SettingsIcon } from "lucide-react";
 
 import { I18N_NAMESPACE } from "@/lib/constants";
+import { useNavigate } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 type Facility = {
@@ -18,7 +19,8 @@ type FacilityHomeActionsProps = {
 
 const FacilityHomeActions: FC<FacilityHomeActionsProps> = ({ facility }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
-  const path = usePath();
+  const navigate = useNavigate();
+  const path = useLocation({ select: (l) => l.pathname });
 
   if (!facility) {
     return null;

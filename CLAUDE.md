@@ -20,8 +20,8 @@ both say `care_dvdms` and both are wrong for that purpose.
 `src/manifest.tsx` exposes:
 - `components`: `FacilityHomeActions`
 - `overrides`: `RequestOrderShow` → `RequestOrderShowDvdmsFooter`, priority 10, matched by route
-  regex and gated on `?flow=dvdms` inside the component (raviger's `usePath` drops query params,
-  so the condition cannot see them). Must be **appended** to the deployment's
+  regex only (the condition sees the path, not the query string); the component decides whether
+  the order is a DVDMS one. Must be **appended** to the deployment's
   `REACT_MFE_REGISTERED_COMPONENTS`, never assigned over it.
 - `navItems`: DVDMS
 - `routes` from `src/routes.tsx`
@@ -29,8 +29,8 @@ both say `care_dvdms` and both are wrong for that purpose.
 ## Integrates with
 - Backend plugin: `care_dvdms` (`/api/care_dvdms/`), which in turn talks to the external DVDMS
   system. Anything here that triggers an order or delivery write is on that path.
-- Shared singletons in `vite.config.mjs`: react, react-dom, react-i18next,
-  @tanstack/react-query, raviger, sonner
+- Shared singletons in `vite.config.ts`: react, react-dom, react-i18next,
+  @tanstack/react-query, @tanstack/react-router (core dropped raviger), sonner
 
 ## Deliberate deviations
 - (none recorded)

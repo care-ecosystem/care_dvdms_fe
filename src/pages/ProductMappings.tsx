@@ -1,3 +1,4 @@
+import { useGoBack } from "@/lib/navigation";
 import { FC, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,6 @@ import {
 } from "@/apis/query";
 import { BatchRequestBody, BatchResult, HttpMethod } from "@/apis/types";
 import { I18N_NAMESPACE } from "@/lib/constants";
-import { goBack } from "@/lib/navigation";
 import {
   chunk as chunkArray,
   downloadAllProductMappings,
@@ -269,6 +269,7 @@ const archiveReasonKey = (reason?: string | null) =>
 
 const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const goBack = useGoBack();
   const queryClient = useQueryClient();
 
   const { data: institute, isLoading: instituteLoading } = useQuery({

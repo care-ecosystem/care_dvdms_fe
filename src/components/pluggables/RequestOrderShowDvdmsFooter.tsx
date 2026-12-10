@@ -1,7 +1,7 @@
+import { useNavigate } from "@/lib/navigation";
 import { ComponentType, FC, MouseEvent, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { ArrowRight, BadgeCheck, Send } from "lucide-react";
 import { toast } from "sonner";
 
@@ -205,6 +205,7 @@ const DvdmsFooterBar: FC<BarProps> = ({
   recordOrdersLoaded,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   useShortcutSubContext("facility:inventory");
 

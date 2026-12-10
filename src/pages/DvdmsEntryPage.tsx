@@ -1,6 +1,6 @@
+import { useNavigate } from "@/lib/navigation";
 import { FC, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { navigate } from "raviger";
 
 import { I18N_NAMESPACE } from "@/lib/constants";
 import { dvdmsBasePath } from "@/lib/paths";
@@ -14,6 +14,7 @@ type DvdmsEntryPageProps = {
 
 const DvdmsEntryPage: FC<DvdmsEntryPageProps> = ({ facilityId }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   const { institute, locationId, isLoading } = useDvdmsLocation(facilityId);
 
   useEffect(() => {

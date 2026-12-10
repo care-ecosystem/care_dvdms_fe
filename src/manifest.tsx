@@ -32,6 +32,7 @@ const manifest = {
   },
   navItems: [
     {
+      id: "facility.dvdms",
       name: "DVDMS",
       url: "dvdms",
       icon: <Truck />,

@@ -1,7 +1,7 @@
 import { type Plugin, defineConfig } from "vite";
 import federation from "@originjs/vite-plugin-federation";
 import path from "path";
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // Vite 8's minifier backticks the CSS placeholder that the federation plugin only

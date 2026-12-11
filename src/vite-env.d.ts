@@ -6,3 +6,8 @@ interface Window {
     meta: Record<string, { config?: Record<string, unknown> }>;
   };
 }
+
+declare module "virtual:typst-compiler-wasm" {
+  const url: string;
+  export default url;
+}

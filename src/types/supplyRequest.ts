@@ -9,4 +9,5 @@ export interface SupplyRequest {
   id: string;
   item: SupplyRequestItem;
   quantity: string | number;
+  status?: string;
 }

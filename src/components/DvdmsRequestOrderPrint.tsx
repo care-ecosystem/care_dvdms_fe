@@ -5,8 +5,9 @@ import { format } from "date-fns";
 import { ArrowLeft, Printer } from "lucide-react";
 
 import { apis } from "@/apis";
-import { I18N_NAMESPACE, LIST_FETCH_LIMIT } from "@/lib/constants";
-import { formatQuantity, listAll } from "@/lib/utils";
+import { I18N_NAMESPACE } from "@/lib/constants";
+import { listAllBatched } from "@/lib/listAllBatched";
+import { formatQuantity } from "@/lib/utils";
 import useOrderSummary, {
   summaryBalance,
   summaryState,
@@ -89,14 +90,12 @@ const DvdmsPrint: FC<DvdmsPrintProps> = ({
   } = useQuery({
     queryKey: ["supplyRequests", order.id, "print"],
     queryFn: () =>
-      listAll((offset) =>
-        apis.supplyRequests.list({
-          order: order.id,
-          ordering: "-created_date",
-          limit: LIST_FETCH_LIMIT,
-          offset,
-        }),
-      ),
+      listAllBatched({
+        url: apis.supplyRequests.path,
+        params: { order: order.id, ordering: "-created_date" },
+        fetchFirstPage: apis.supplyRequests.list,
+        getKey: (item) => item.id,
+      }),
     enabled: !isSummary,
   });
 
@@ -107,12 +106,13 @@ const DvdmsPrint: FC<DvdmsPrintProps> = ({
   } = useQuery({
     queryKey: ["dvdms_record_item_orders_print", instituteId, recordOrder.id],
     queryFn: () =>
-      listAll((offset) =>
-        apis.item.list(instituteId, recordOrder.id, {
-          limit: LIST_FETCH_LIMIT,
-          offset,
-        }),
-      ),
+      listAllBatched({
+        url: apis.item.path(instituteId, recordOrder.id),
+        params: { ordering: "-created_date" },
+        fetchFirstPage: (params) =>
+          apis.item.list(instituteId, recordOrder.id, params),
+        getKey: (item) => item.id,
+      }),
     enabled: !isSummary,
   });
 

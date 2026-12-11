@@ -93,11 +93,17 @@ export default function Autocomplete({
   const [query, setQuery] = React.useState("");
   const controlRef = React.useRef<HTMLDivElement>(null);
   const isMobile = useBreakpoints({ default: true, sm: false });
-  const selectedOption = options.find((option) => option.value === value);
-  const tickedOption =
-    selectedOptionValue === undefined
-      ? selectedOption
-      : options.find((option) => option.value === selectedOptionValue);
+  const selectedOption = React.useMemo(
+    () => options.find((option) => option.value === value),
+    [options, value],
+  );
+  const tickedOption = React.useMemo(
+    () =>
+      selectedOptionValue === undefined
+        ? selectedOption
+        : options.find((option) => option.value === selectedOptionValue),
+    [options, selectedOption, selectedOptionValue],
+  );
   const displayText = selectedOption?.label || (freeInput ? value : "");
   const clearVisible = !!selectedOption && showClearButton && !disabled;
 

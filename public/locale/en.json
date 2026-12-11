@@ -1,4 +1,5 @@
 {
+  "archive_reason_config_changed": "DVDMS configuration changed",
   "received": "Received",
   "actions": "Actions",
   "acknowledgement_completed": "Acknowledged",

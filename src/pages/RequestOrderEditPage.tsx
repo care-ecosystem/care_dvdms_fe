@@ -175,7 +175,7 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
 
   const { mutate: confirmSupplier, isPending: isConfirming } = useMutation({
     mutationFn: async () => {
-      if (!selectedOrder?.supplier || !selectedOrder.destination) {
+      if (!selectedOrder?.supplier) {
         throw new Error("Select an order first.");
       }
       if (!institute) {
@@ -192,7 +192,7 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
         throw new Error("No matching DVDMS supplier found.");
       }
       const store = storesResponse.results.find(
-        (item) => item.store.id === selectedOrder.destination!.id,
+        (item) => item.store.id === selectedOrder.destination.id,
       );
       if (!store) {
         throw new Error("No matching DVDMS store found.");

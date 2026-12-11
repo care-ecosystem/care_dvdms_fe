@@ -62,9 +62,9 @@ import {
   createEmptyDeliveryItem,
 } from "@/types/deliveryItemForm";
 import { DeliveryOrderStatus } from "@/types/deliveryOrder";
-import { DvdmsProductMapping } from "@/types/dvdms_config";
 import { Product, ProductStatus } from "@/types/inventory";
 import { ProductKnowledge } from "@/types/productKnowledge";
+import { DvdmsProductMapping } from "@/types/productMapping";
 import { RecordItemOrder } from "@/types/recordOrderItem";
 import {
   RECORD_DELIVERY_ITEM_STATUS_LABELS,

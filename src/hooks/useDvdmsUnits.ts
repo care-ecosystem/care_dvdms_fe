@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apis } from "@/apis";
 import { DVDMS_LOOKUP_STALE_TIME_MS } from "@/lib/constants";
-import { DvdmsLookupUnit } from "@/types/dvdms_config";
+import { DvdmsLookupUnit } from "@/types/dvdmsLookup";
 
 /**
  * How many base units one of these units holds — the pack size.

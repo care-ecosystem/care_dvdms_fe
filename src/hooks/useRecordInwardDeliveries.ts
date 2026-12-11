@@ -10,7 +10,7 @@ import { RecordDelivery, RecordInward } from "@/types/recordOrder";
  * count; the remaining pages are fetched together in a batch request.
  */
 const listAllRecordInwards = async (instituteId: string, outwardId: string) => {
-  const filters = { outward_record: outwardId, ordering: "-created_at" };
+  const filters = { outward_record: outwardId, ordering: "-created_date" };
   const firstPage = await apis.recordInwards.list(instituteId, {
     ...filters,
     limit: LIST_FETCH_LIMIT,

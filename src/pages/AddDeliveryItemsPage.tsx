@@ -18,6 +18,7 @@ import type { TFunction } from "i18next";
 import { z } from "zod";
 
 import { apis } from "@/apis";
+import { listAllBatched } from "@/lib/listAllBatched";
 import {
   BatchError,
   performBatchRequest,
@@ -72,7 +73,6 @@ import { DeliveryOrderStatus } from "@/types/deliveryOrder";
 import { Product, ProductStatus } from "@/types/inventory";
 import { ProductKnowledge } from "@/types/productKnowledge";
 import { DvdmsProductMapping } from "@/types/productMapping";
-import { RecordItemOrder } from "@/types/recordOrderItem";
 import {
   RECORD_DELIVERY_ITEM_STATUS_LABELS,
   RECORD_DELIVERY_ITEM_STATUS_VARIANTS,
@@ -184,42 +184,14 @@ const errorMessageOf = (error: unknown) =>
     ? error.errorMessages[0]
     : (error as { message?: string })?.message;
 
-const listAllRecordOrderItems = async (
-  instituteId: string,
-  recordOrderId: string,
-) => {
-  const firstPage = await apis.item.list(instituteId, recordOrderId, {
-    limit: LIST_FETCH_LIMIT,
+const listAllRecordOrderItems = (instituteId: string, recordOrderId: string) =>
+  listAllBatched({
+    url: apis.item.path(instituteId, recordOrderId),
+    params: { ordering: "-created_date" },
+    fetchFirstPage: (params) =>
+      apis.item.list(instituteId, recordOrderId, params),
+    getKey: (item) => item.id,
   });
-
-  const remainingOffsets: number[] = [];
-  for (
-    let offset = LIST_FETCH_LIMIT;
-    offset < firstPage.count;
-    offset += LIST_FETCH_LIMIT
-  ) {
-    remainingOffsets.push(offset);
-  }
-  if (remainingOffsets.length === 0) return firstPage.results;
-
-  const response = await apis.batchRequests.createChunked({
-    requests: remainingOffsets.map((offset) => ({
-      url: apis.item.path(instituteId, recordOrderId),
-      method: HttpMethod.GET,
-      body: { limit: LIST_FETCH_LIMIT, offset },
-      reference_id: `record_order_items_${offset}`,
-    })),
-  });
-
-  return [
-    ...firstPage.results,
-    ...response.results.flatMap(
-      (result) =>
-        (result.data as PaginatedResponse<RecordItemOrder> | undefined)
-          ?.results ?? [],
-    ),
-  ];
-};
 
 const isPendingReceipt = (item: RecordDeliveryItem) =>
   item.status === RecordDeliveryItemStatus.draft &&

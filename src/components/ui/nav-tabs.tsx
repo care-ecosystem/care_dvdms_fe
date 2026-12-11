@@ -22,6 +22,7 @@ interface NavTabDefinition {
   shortcutId?: string;
   labelSuffix?: React.ReactNode;
   visible?: boolean;
+  keepMounted?: boolean;
 }
 
 interface Props<TabKey extends string> {
@@ -148,7 +149,12 @@ export const NavTabs = <TabKey extends string>({
       {entriesOf(tabs).map(
         ([key, tab]) =>
           tab.visible !== false && (
-            <TabsContent key={key} value={key} className={tabContentClassName}>
+            <TabsContent
+              key={key}
+              value={key}
+              keepMounted={tab.keepMounted}
+              className={tabContentClassName}
+            >
               {setPageTitle && <PageTitle title={tab.label} />}
               {tab.component}
             </TabsContent>

@@ -3,49 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { apis } from "@/apis";
 import { HttpMethod, PaginatedResponse } from "@/apis/types";
 import { LIST_FETCH_LIMIT } from "@/lib/constants";
+import { listAllBatched } from "@/lib/listAllBatched";
 import { RecordDelivery, RecordInward } from "@/types/recordOrder";
 
-/**
- * Fetches every issue of an outward record. The first page reports the total
- * count; the remaining pages are fetched together in a batch request.
- */
-const listAllRecordInwards = async (instituteId: string, outwardId: string) => {
-  const filters = { outward_record: outwardId, ordering: "-created_date" };
-  const firstPage = await apis.recordInwards.list(instituteId, {
-    ...filters,
-    limit: LIST_FETCH_LIMIT,
+const listAllRecordInwards = (instituteId: string, outwardId: string) =>
+  listAllBatched({
+    url: apis.recordInwards.listPath(instituteId),
+    params: { outward_record: outwardId, ordering: "-created_date" },
+    fetchFirstPage: (params) => apis.recordInwards.list(instituteId, params),
+    getKey: (record) => record.id,
   });
-
-  const remainingOffsets: number[] = [];
-  for (
-    let offset = LIST_FETCH_LIMIT;
-    offset < firstPage.count;
-    offset += LIST_FETCH_LIMIT
-  ) {
-    remainingOffsets.push(offset);
-  }
-  if (remainingOffsets.length === 0) return firstPage.results;
-
-  const response = await apis.batchRequests.createChunked({
-    requests: remainingOffsets.map((offset) => ({
-      url: apis.recordInwards.listPath(instituteId),
-      method: HttpMethod.GET,
-      body: { ...filters, limit: LIST_FETCH_LIMIT, offset },
-      reference_id: `record_inwards_${offset}`,
-    })),
-  });
-
-  const records = [
-    ...firstPage.results,
-    ...response.results.flatMap(
-      (result) =>
-        (result.data as PaginatedResponse<RecordInward> | undefined)?.results ??
-        [],
-    ),
-  ];
-  /** Pages can overlap when issues are created while they are being fetched. */
-  return [...new Map(records.map((record) => [record.id, record])).values()];
-};
 
 type UseRecordInwardDeliveriesOptions = {
   inwardRecordId?: string;

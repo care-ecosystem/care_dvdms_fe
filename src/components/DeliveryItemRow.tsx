@@ -89,32 +89,30 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
           ),
         )
       : undefined;
-  const damagedLimit = Math.max(0, dispatched - readQuantity("quantity_short"));
-  const receivedLimit = Math.max(
-    0,
-    dispatched - readQuantity("quantity_damaged"),
-  );
-
-  const applyDamaged = (value: string) => {
-    const total = readQuantity("quantity_dispatched");
-    const short = readQuantity("quantity_short");
-    const damaged = Math.min(toQuantity(value), Math.max(0, total - short));
-    setField("quantity_damaged", String(damaged));
-    setField("received_quantity", String(total - damaged - short));
-  };
+  const receivedLimit = Math.max(0, dispatched - toQuantity(watchedDamaged));
 
   const applyReceived = (value: string) => {
-    const total = readQuantity("quantity_dispatched");
     const damaged = readQuantity("quantity_damaged");
-    const received = Math.min(toQuantity(value), Math.max(0, total - damaged));
+    const received = Math.min(
+      toQuantity(value),
+      Math.max(0, dispatched - damaged),
+    );
     setField("received_quantity", String(received));
-    setField("quantity_short", String(total - damaged - received));
+    setField(
+      "quantity_short",
+      String(Math.max(0, dispatched - damaged - received)),
+    );
   };
 
-  // Product and expiry only matter for stock, so a row with nothing received skips them.
-  const requiredWhenReceived = {
-    validate: (value: unknown) =>
-      !!value || readQuantity("received_quantity") === 0,
+  const applyDamaged = (value: string) => {
+    const damaged = Math.min(toQuantity(value), dispatched);
+    const received = Math.min(
+      readQuantity("received_quantity"),
+      dispatched - damaged,
+    );
+    setField("quantity_damaged", String(damaged));
+    setField("received_quantity", String(received));
+    setField("quantity_short", String(dispatched - damaged - received));
   };
 
   return (
@@ -153,7 +151,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
           <FormField
             control={form.control}
             name={`items.${index}.expiry_date`}
-            rules={requiredWhenReceived}
             render={({ field }) => (
               <>
                 <FormControl>
@@ -180,7 +177,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.product_knowledge`}
-          rules={requiredWhenReceived}
           render={({ field }) => (
             <>
               <FormControl>
@@ -223,7 +219,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.received_quantity`}
-          rules={{ required: true, min: 0 }}
           render={({ field }) => (
             <>
               <FormControl>
@@ -250,7 +245,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.quantity_damaged`}
-          rules={{ required: true, min: 0 }}
           render={({ field }) => (
             <>
               <FormControl>
@@ -258,7 +252,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
                   {...field}
                   type="number"
                   min={0}
-                  max={damagedLimit}
+                  max={dispatched}
                   onChange={(event) => {
                     field.onChange(event);
                     applyDamaged(event.target.value);

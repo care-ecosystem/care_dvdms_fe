@@ -2,14 +2,20 @@ import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   FieldArrayWithId,
+  FieldError,
+  FieldErrors,
+  Resolver,
   UseFormReturn,
   useFieldArray,
   useForm,
 } from "react-hook-form";
 import { ChevronLeftIcon, Edit, Loader2Icon, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import type { TFunction } from "i18next";
+import { z } from "zod";
 
 import { apis } from "@/apis";
 import {
@@ -81,6 +87,7 @@ import {
   dvdmsErrorKey,
   isRecordDeliveryReceived,
 } from "@/types/recordOrder";
+
 import { SuperBatchRequestItem } from "@/types/superBatch";
 import {
   SUPPLY_DELIVERY_ITEM_TYPE,
@@ -90,6 +97,36 @@ import {
   SupplyDeliveryUpsertPayload,
 } from "@/types/supplyDelivery";
 import useRecordInwardDeliveries from "@/hooks/useRecordInwardDeliveries";
+
+const deliveryItemSchema = (t: TFunction) =>
+  z
+    .looseObject({
+      received_quantity: z.string(),
+      expiry_date: z.string(),
+      product_knowledge: z
+        .looseObject({ slug: z.string().optional() })
+        .optional(),
+    })
+    .superRefine((item, ctx) => {
+      if (toQuantity(item.received_quantity) === 0) return;
+      if (!item.product_knowledge?.slug) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["product_knowledge"],
+          message: t("select_product_required"),
+        });
+      }
+      if (!item.expiry_date) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["expiry_date"],
+          message: t("expiry_date_required"),
+        });
+      }
+    });
+
+const deliveryItemsSchema = (t: TFunction) =>
+  z.object({ items: z.array(deliveryItemSchema(t)) });
 
 const MAX_ROWS_PER_SUPER_BATCH = Math.floor(MAX_REQUESTS_PER_SUPER_BATCH / 3);
 
@@ -145,9 +182,6 @@ const errorMessageOf = (error: unknown) =>
   error instanceof BatchError
     ? error.errorMessages[0]
     : (error as { message?: string })?.message;
-
-const hasQuantity = (value: string | undefined) =>
-  !!value?.trim() && Number(value) >= 0;
 
 const listAllRecordOrderItems = async (
   instituteId: string,
@@ -463,8 +497,17 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       : undefined;
   };
 
+  const itemsResolver = useMemo(
+    () =>
+      zodResolver(
+        deliveryItemsSchema(t),
+      ) as unknown as Resolver<DeliveryItemsFormValues>,
+    [t],
+  );
+
   const form = useForm<DeliveryItemsFormValues>({
     defaultValues: { items: [] },
+    resolver: itemsResolver,
   });
 
   const { fields, remove, replace } = useFieldArray({
@@ -570,56 +613,6 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       0,
     );
     return requested == null ? undefined : Math.max(0, requested - accepted);
-  };
-
-  const validateItems = (items: DeliveryItemFormValues[]) => {
-    if (items.length === 0) {
-      toast.error(t("at_least_one_item_required"));
-      return false;
-    }
-
-    const displayedRowByIndex = new Map(
-      groupFormRows(items)
-        .flatMap((group) => group.members)
-        .map(({ index }, position) => [index, position + 1]),
-    );
-    for (const [index, item] of items.entries()) {
-      const row = displayedRowByIndex.get(index) ?? index + 1;
-
-      if (!hasQuantity(item.received_quantity)) {
-        toast.error(t("received_qty_required_at_row", { row }));
-        return false;
-      }
-      // Product and expiry are only needed for stock, so not when nothing was received.
-      const isReceived = toQuantity(item.received_quantity) > 0;
-      if (isReceived && !item.product_knowledge?.slug) {
-        toast.error(t("select_product_at_row", { row }));
-        return false;
-      }
-      if (isReceived && !item.expiry_date) {
-        toast.error(t("expiry_date_required_at_row", { row }));
-        return false;
-      }
-
-      // The backend rejects received + damaged + short > dispatched.
-      const dispatched = toQuantity(item.quantity_dispatched);
-      const accountedFor =
-        toQuantity(item.received_quantity) +
-        toQuantity(item.quantity_damaged) +
-        toQuantity(item.quantity_short);
-      if (dispatched > 0 && accountedFor !== dispatched) {
-        toast.error(
-          t("quantities_must_match_dispatched_at_row", {
-            row,
-            dispatched,
-            accountedFor,
-          }),
-        );
-        return false;
-      }
-    }
-
-    return true;
   };
 
   const productBody = (item: DeliveryItemFormValues) => ({
@@ -745,12 +738,29 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       queryClient.invalidateQueries({ queryKey: ["dvdms_products"] }),
     ]);
 
+  const onInvalidItems =
+    (formApi: UseFormReturn<DeliveryItemsFormValues>) =>
+    (errors: FieldErrors<DeliveryItemsFormValues>) => {
+      const rowIndex = errors.items?.findIndex?.((row) => row) ?? -1;
+      const displayedRow =
+        groupFormRows(formApi.getValues("items"))
+          .flatMap((group) => group.members)
+          .findIndex(({ index }) => index === rowIndex) + 1;
+      toast.error(
+        t("row_error", {
+          row: displayedRow,
+          message: (
+            Object.values(errors.items?.[rowIndex] ?? {}) as FieldError[]
+          ).find((error) => error?.message)?.message,
+        }),
+      );
+    };
+
   const onSubmit = form.handleSubmit(async (data) => {
     if (!institute?.id || !inwardRecord?.id) {
       toast.error(t("failed_to_save_delivery_items"));
       return;
     }
-    if (!validateItems(data.items)) return;
     if (isProcessingRef.current) return;
     isProcessingRef.current = true;
 
@@ -823,7 +833,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       isProcessingRef.current = false;
       setIsProcessing(false);
     }
-  });
+  }, onInvalidItems(form));
 
   const pendingSavedItems = useMemo(
     () => savedItems.filter(isPendingReceipt),
@@ -832,6 +842,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
 
   const editForm = useForm<DeliveryItemsFormValues>({
     defaultValues: { items: [] },
+    resolver: itemsResolver,
   });
   const { fields: editFields, replace: replaceEditFields } = useFieldArray({
     control: editForm.control,
@@ -1107,9 +1118,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   });
 
   const onSaveEdit = editForm.handleSubmit((data) => {
-    if (!validateItems(data.items)) return;
     saveEditMutation.mutate(data.items);
-  });
+  }, onInvalidItems(editForm));
 
   const approveDeliveryMutation = useMutation({
     mutationFn: async () => {

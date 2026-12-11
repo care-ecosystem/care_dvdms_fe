@@ -1,11 +1,28 @@
-import { defineConfig } from "vite";
+import { type Plugin, defineConfig } from "vite";
 import federation from "@originjs/vite-plugin-federation";
 import path from "path";
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+// Vite 8's minifier backticks the CSS placeholder that the federation plugin only
+// replaces when quoted: https://github.com/originjs/vite-plugin-federation/issues/740
+const quoteFederationCssPlaceholders = (): Plugin => ({
+  name: "quote-federation-css-placeholders",
+  generateBundle(_options, bundle) {
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type === "chunk" && chunk.fileName.endsWith("remoteEntry.js")) {
+        chunk.code = chunk.code.replace(
+          /`(__v__css__[^`$]*)`/g,
+          (_match, placeholder: string) => JSON.stringify(placeholder),
+        );
+      }
+    }
+  },
+});
 
 export default defineConfig({
   plugins: [
+    quoteFederationCssPlaceholders(),
     federation({
       name: "care_dvdms",
       filename: "remoteEntry.js",
@@ -26,13 +43,13 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
       "use-sync-external-store/shim/with-selector": path.resolve(
-        __dirname,
+        import.meta.dirname,
         "./src/lib/shims/use-sync-external-store.ts",
       ),
       "use-sync-external-store/shim": path.resolve(
-        __dirname,
+        import.meta.dirname,
         "./src/lib/shims/use-sync-external-store.ts",
       ),
     },

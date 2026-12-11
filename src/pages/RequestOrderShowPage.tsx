@@ -1500,7 +1500,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                           onClick={() => approveRecordOrderMutation.mutate()}
                           disabled={
                             !canManage ||
+                            !supplyRequests ||
                             !recordItems ||
+                            recordItems.length === 0 ||
                             recordItems.length < tableItems.length ||
                             approveRecordOrderMutation.isPending
                           }

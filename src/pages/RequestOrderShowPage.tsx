@@ -1114,6 +1114,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                   facilityId,
                   locationId,
                   requestOrderId,
+                  "summary",
                 ),
               )
             }

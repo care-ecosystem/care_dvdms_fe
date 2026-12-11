@@ -1,4 +1,5 @@
 import { ComponentType, FC, lazy, Suspense } from "react";
+import { useSearch } from "@tanstack/react-router";
 
 import PrintLoading from "@/components/PrintLoading";
 import useDvdmsOrder from "@/hooks/useDvdmsOrder";
@@ -21,6 +22,7 @@ type Props = PrintRequestOrderProps & {
 // Core's page can print on mount, so nothing renders until the choice is made.
 const PrintRequestOrderDvdms: FC<Props> = ({ __base: Base, ...props }) => {
   const { facilityId, locationId, requestOrderId } = props;
+  const { view } = useSearch({ strict: false }) as { view?: string };
   const {
     isPermissionsLoading,
     isLookupLoading,
@@ -48,6 +50,7 @@ const PrintRequestOrderDvdms: FC<Props> = ({ __base: Base, ...props }) => {
         instituteId={institute.id}
         order={requestOrder}
         recordOrder={recordOrder}
+        view={view === "summary" ? "summary" : undefined}
         base={<Base {...props} />}
       />
     </Suspense>

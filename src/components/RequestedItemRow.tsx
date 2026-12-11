@@ -86,6 +86,7 @@ type RequestedItemRowProps = {
   ensureDrugsLoaded: (groupId: number, subgroupId?: number) => void;
 };
 
+/** One requested item and its drug mapping. `onSelectionChange` replaces the row's whole selection. */
 const RequestedItemRow = ({
   item,
   isViewOnly,

@@ -1314,101 +1314,68 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   ) => (
     <Form {...tableForm}>
       <form onSubmit={onFormSubmit} className="space-y-6">
-        <div className="rounded-md border border-gray-200 bg-white shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-gray-100">
-                <TableRow className="divide-x divide-gray-200">
-                  <TableHead
-                    colSpan={3}
-                    className="text-xs font-semibold text-center border-b"
-                  >
-                    {t("eaushadhi")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[280px] text-xs font-semibold"
-                  >
-                    {t("product_knowledge")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[100px] text-xs font-semibold"
-                  >
-                    {t("requested_qty")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[88px] text-xs font-semibold whitespace-normal"
-                  >
-                    {t("dvdms_dispatched_qty")}
-                  </TableHead>
-                  <TableHead
-                    colSpan={3}
-                    className="text-xs font-semibold text-center border-b"
-                  >
-                    {t("received_qty")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[100px] text-xs font-semibold"
-                  >
-                    {t("receipt_shortage")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[92px] text-xs font-semibold whitespace-normal"
-                  >
-                    {t("remaining_qty_to_fulfill")}
-                  </TableHead>
-                </TableRow>
-                <TableRow className="divide-x divide-gray-200">
-                  <TableHead className="min-w-[180px] text-xs font-semibold">
-                    {t("drug")}
-                  </TableHead>
-                  <TableHead className="min-w-[120px] text-xs font-semibold">
-                    {t("batch")}
-                  </TableHead>
-                  <TableHead className="min-w-[112px] text-xs font-semibold border-r">
-                    {t("expiry")}
-                  </TableHead>
-                  <TableHead className="min-w-[100px] text-xs font-semibold">
-                    {t("total")}
-                  </TableHead>
-                  <TableHead className="min-w-[100px] text-xs font-semibold">
-                    {t("good")}
-                  </TableHead>
-                  <TableHead className="min-w-[100px] text-xs font-semibold border-r">
-                    {t("damaged")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {groupFormRows(rows).flatMap(({ recordItemId, members }) =>
-                  members.map(({ field, index }) => (
-                    <DeliveryItemRow
-                      key={field.id}
-                      form={tableForm}
-                      index={index}
-                      facilityId={facilityId}
-                      unit={unitForDrugId(field.drug_id)}
-                      requestedQuantity={requestedQuantityForInwardItem(
-                        field.inward_record_item,
-                      )}
-                      groupIndices={members.map((member) => member.index)}
-                      acceptedOutsideForm={
-                        countSavedAccepted && recordItemId
-                          ? savedAcceptedByRecordItemId.get(recordItemId)
-                          : undefined
-                      }
-                    />
-                  )),
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-        <div className="flex justify-end">
+        <Table columnBorders>
+          <TableHeader>
+            <TableRow>
+              <TableHead colSpan={3} className="text-center border-b">
+                {t("eaushadhi")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[280px]">
+                {t("product_knowledge")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[100px]">
+                {t("requested_qty")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[88px] whitespace-normal">
+                {t("dvdms_dispatched_qty")}
+              </TableHead>
+              <TableHead colSpan={3} className="text-center border-b">
+                {t("received_qty")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[100px]">
+                {t("receipt_shortage")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[92px] whitespace-normal">
+                {t("remaining_qty_to_fulfill")}
+              </TableHead>
+            </TableRow>
+            <TableRow>
+              <TableHead className="min-w-[180px]">{t("drug")}</TableHead>
+              <TableHead className="min-w-[120px]">{t("batch")}</TableHead>
+              <TableHead className="min-w-[112px] border-r">
+                {t("expiry")}
+              </TableHead>
+              <TableHead className="min-w-[100px]">{t("total")}</TableHead>
+              <TableHead className="min-w-[100px]">{t("good")}</TableHead>
+              <TableHead className="min-w-[100px] border-r">
+                {t("damaged")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="text-sm">
+            {groupFormRows(rows).flatMap(({ recordItemId, members }) =>
+              members.map(({ field, index }) => (
+                <DeliveryItemRow
+                  key={field.id}
+                  form={tableForm}
+                  index={index}
+                  facilityId={facilityId}
+                  unit={unitForDrugId(field.drug_id)}
+                  requestedQuantity={requestedQuantityForInwardItem(
+                    field.inward_record_item,
+                  )}
+                  groupIndices={members.map((member) => member.index)}
+                  acceptedOutsideForm={
+                    countSavedAccepted && recordItemId
+                      ? savedAcceptedByRecordItemId.get(recordItemId)
+                      : undefined
+                  }
+                />
+              )),
+            )}
+          </TableBody>
+        </Table>
+        <div className="flex justify-end gap-3">
           <Button type="submit" disabled={isSaving}>
             {isSaving && <Loader2Icon className="size-4 animate-spin" />}
             {isSaving ? t("saving") : t("save")}
@@ -1423,73 +1390,74 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     isRecordOrderLoading || isOutwardLoading || isRecordInwardsLoading;
 
   return (
-    <div className="md:px-6 py-0 min-w-0">
-      <div className="container mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-start gap-4 mb-6">
-          <BackButton
-            size="icon"
-            className="shrink-0"
-            fallback={dvdmsRecordPath(
-              facilityId,
-              locationId,
-              requestOrderId,
-              recordOrderId,
-            )}
-          >
-            <ChevronLeftIcon className="size-4" />
-            <span className="sr-only">{t("back")}</span>
-          </BackButton>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold text-gray-900">
-              {t("add_delivery_items")}
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {t("add_delivery_items_description")}
-            </p>
+    <div className="py-4 min-w-0">
+      <div className="space-y-6">
+        <div className="flex flex-wrap lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <BackButton
+              size="icon"
+              variant="outline"
+              className="shrink-0"
+              fallback={dvdmsRecordPath(
+                facilityId,
+                locationId,
+                requestOrderId,
+                recordOrderId,
+              )}
+            >
+              <ChevronLeftIcon className="size-4" />
+              <span className="sr-only">{t("back")}</span>
+            </BackButton>
+            <div className="min-w-0">
+              <h4>{t("add_delivery_items")}</h4>
+              <p className="text-sm text-gray-700">
+                {t("add_delivery_items_description")}
+              </p>
+            </div>
           </div>
-          {canEditSavedItems && !isEditingSaved && (
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1 sm:flex-none"
-                onClick={() => startEditMutation.mutate()}
-                disabled={
-                  startEditMutation.isPending ||
-                  approveDeliveryMutation.isPending
-                }
-              >
-                {startEditMutation.isPending ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : (
-                  <Edit className="size-4" />
-                )}
-                {t("edit")}
-                <ShortcutBadge actionId="edit-order" />
-              </Button>
-            </div>
-          )}
-          {hasFailedAcknowledgement && (
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1 sm:flex-none"
-                onClick={() => retryAcknowledgementMutation.mutate()}
-                disabled={retryAcknowledgementMutation.isPending}
-              >
-                <RefreshCw
-                  className={cn(
-                    "size-4",
-                    retryAcknowledgementMutation.isPending && "animate-spin",
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canEditSavedItems && !isEditingSaved && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => startEditMutation.mutate()}
+                  disabled={
+                    startEditMutation.isPending ||
+                    approveDeliveryMutation.isPending
+                  }
+                >
+                  {startEditMutation.isPending ? (
+                    <Loader2Icon className="size-4 animate-spin" />
+                  ) : (
+                    <Edit className="size-4" />
                   )}
-                />
-                {retryAcknowledgementMutation.isPending
-                  ? t("retrying")
-                  : t("retry_acknowledgement")}
-              </Button>
-            </div>
-          )}
+                  {t("edit")}
+                  <ShortcutBadge actionId="edit-order" />
+                </Button>
+              </div>
+            )}
+            {hasFailedAcknowledgement && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => retryAcknowledgementMutation.mutate()}
+                  disabled={retryAcknowledgementMutation.isPending}
+                >
+                  <RefreshCw
+                    className={cn(
+                      "size-4",
+                      retryAcknowledgementMutation.isPending && "animate-spin",
+                    )}
+                  />
+                  {retryAcknowledgementMutation.isPending
+                    ? t("retrying")
+                    : t("retry_acknowledgement")}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
         {isLoadingContext || isLoadingItems ? (
@@ -1499,9 +1467,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
           </div>
         ) : (
           <>
-            <Card className="mb-4">
-              <CardContent className="space-y-1 p-6">
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
+            <Card>
+              <CardContent className="space-y-1 p-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                   <div>
                     <label className="text-sm font-medium text-gray-700">
                       {t("deliver_to")}
@@ -1611,16 +1579,16 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
             </Card>
 
             {savedItems.length > 0 && (
-              <Card className="mb-4 py-4 rounded-md">
-                <CardContent className="space-y-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-gray-900">
-                      {t("items_already_added")}
-                    </h2>
-                    <p className="text-sm text-gray-500">
-                      {t("items_already_added_description")}
-                    </p>
-                  </div>
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-base font-semibold text-gray-950">
+                    {t("items_already_added")}
+                  </h3>
+                  <p className="text-sm text-gray-500">
+                    {t("items_already_added_description")}
+                  </p>
+                </div>
+                <div className="space-y-4">
                   {isEditingSaved ? (
                     renderItemsForm(
                       editForm,
@@ -1630,266 +1598,212 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                       false,
                     )
                   ) : (
-                    <div className="rounded-md border border-gray-200 bg-white overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <Table>
-                          <TableHeader className="bg-gray-100">
-                            <TableRow className="divide-x divide-gray-200">
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[170px] text-xs font-semibold"
-                              >
-                                {t("drug")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold"
-                              >
-                                {t("batch")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold"
-                              >
-                                {t("expiry")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[280px] text-xs font-semibold"
-                              >
-                                {t("product_knowledge")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold text-right"
-                              >
-                                {t("requested_qty")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[88px] text-xs font-semibold text-right whitespace-normal"
-                              >
-                                {t("dvdms_dispatched_qty")}
-                              </TableHead>
-                              <TableHead
-                                colSpan={3}
-                                className="text-xs font-semibold text-center border-b"
-                              >
-                                {t("received_qty")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold text-right"
-                              >
-                                {t("receipt_shortage")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[92px] text-xs font-semibold text-right whitespace-normal"
-                              >
-                                {t("remaining_qty_to_fulfill")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold"
-                              >
-                                {t("status")}
-                              </TableHead>
-                            </TableRow>
-                            <TableRow className="divide-x divide-gray-200">
-                              <TableHead className="text-xs font-semibold text-right">
-                                {t("total")}
-                              </TableHead>
-                              <TableHead className="text-xs font-semibold text-right">
-                                {t("good")}
-                              </TableHead>
-                              <TableHead className="text-xs font-semibold text-right">
-                                {t("damaged")}
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {savedItemGroups.flatMap((group) =>
-                              group.map((item, indexInGroup) => {
-                                const inwardItem = inwardItemById.get(
-                                  item.inward_record_item.id,
-                                );
-                                const remaining =
-                                  indexInGroup === 0
-                                    ? remainingToFulfillOf(group)
-                                    : undefined;
+                    <Table columnBorders>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead rowSpan={2} className="min-w-[170px]">
+                            {t("drug")}
+                          </TableHead>
+                          <TableHead rowSpan={2}>{t("batch")}</TableHead>
+                          <TableHead rowSpan={2}>{t("expiry")}</TableHead>
+                          <TableHead rowSpan={2} className="min-w-[280px]">
+                            {t("product_knowledge")}
+                          </TableHead>
+                          <TableHead rowSpan={2}>
+                            {t("requested_qty")}
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className="min-w-[88px] whitespace-normal"
+                          >
+                            {t("dvdms_dispatched_qty")}
+                          </TableHead>
+                          <TableHead
+                            colSpan={3}
+                            className="text-center border-b"
+                          >
+                            {t("received_qty")}
+                          </TableHead>
+                          <TableHead rowSpan={2}>
+                            {t("receipt_shortage")}
+                          </TableHead>
+                          <TableHead
+                            rowSpan={2}
+                            className="min-w-[92px] whitespace-normal"
+                          >
+                            {t("remaining_qty_to_fulfill")}
+                          </TableHead>
+                          <TableHead rowSpan={2}>{t("status")}</TableHead>
+                        </TableRow>
+                        <TableRow>
+                          <TableHead>{t("total")}</TableHead>
+                          <TableHead>{t("good")}</TableHead>
+                          <TableHead>{t("damaged")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="text-sm">
+                        {savedItemGroups.flatMap((group) =>
+                          group.map((item, indexInGroup) => {
+                            const inwardItem = inwardItemById.get(
+                              item.inward_record_item.id,
+                            );
+                            const remaining =
+                              indexInGroup === 0
+                                ? remainingToFulfillOf(group)
+                                : undefined;
 
-                                return (
-                                  <TableRow
-                                    key={item.id}
-                                    className="divide-x divide-gray-200"
-                                  >
-                                    {indexInGroup === 0 && (
-                                      <TableCell
-                                        rowSpan={group.length}
-                                        className="p-2 text-sm text-gray-900"
-                                      >
-                                        <div className="flex flex-col whitespace-normal">
-                                          <span>
-                                            {item.inward_record_item
-                                              .item_name || "—"}
-                                          </span>
-                                          {inwardItem?.drug_id && (
-                                            <span className="text-xs text-gray-500">
-                                              {t("drug_id")}:{" "}
-                                              {inwardItem.drug_id}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </TableCell>
-                                    )}
-                                    <TableCell className="p-2 text-sm text-gray-900 whitespace-nowrap">
-                                      <div className="flex flex-col">
-                                        <span>
-                                          {item.inward_record_item
-                                            .batch_number || "—"}
+                            return (
+                              <TableRow
+                                key={item.id}
+                                className="divide-x divide-gray-200"
+                              >
+                                {indexInGroup === 0 && (
+                                  <TableCell rowSpan={group.length}>
+                                    <div className="flex flex-col whitespace-normal">
+                                      <span>
+                                        {item.inward_record_item.item_name ||
+                                          "—"}
+                                      </span>
+                                      {inwardItem?.drug_id && (
+                                        <span className="text-xs text-gray-500">
+                                          {t("drug_id")}: {inwardItem.drug_id}
                                         </span>
-                                        {(() => {
-                                          const unit = inwardItem?.drug_id
-                                            ? unitForDrugId(inwardItem.drug_id)
-                                            : undefined;
-                                          return unit ? (
-                                            <span className="text-xs text-gray-500">
-                                              {t("pack")}: {unit.gstrUnitName} (
-                                              {packSizeOf(unit)})
-                                            </span>
-                                          ) : null;
-                                        })()}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="p-2 text-sm text-gray-900 whitespace-nowrap">
-                                      {formatDate(
-                                        item.inward_record_item.expiry_date,
                                       )}
-                                    </TableCell>
-                                    <TableCell className="p-2 text-sm text-gray-900">
-                                      {item.product_knowledge?.name || "—"}
-                                    </TableCell>
-                                    {indexInGroup === 0 && (
-                                      <TableCell
-                                        rowSpan={group.length}
-                                        className="p-2 text-sm text-right tabular-nums"
-                                      >
-                                        {requestedQuantityForInwardItem(
-                                          item.inward_record_item.id,
-                                        ) ?? "—"}
-                                      </TableCell>
-                                    )}
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {item.quantity_dispatched != null
-                                        ? toQuantity(item.quantity_dispatched)
-                                        : "—"}
-                                    </TableCell>
-                                    {/* Physically received — good plus damaged. */}
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {toQuantity(item.quantity_accepted) +
-                                        toQuantity(item.quantity_damaged)}
-                                    </TableCell>
-                                    <TableCell
-                                      className={cn(
-                                        "p-2 text-sm text-right tabular-nums",
-                                        toQuantity(item.quantity_accepted) >
-                                          0 && "font-semibold text-green-700",
-                                      )}
-                                    >
-                                      {item.quantity_accepted != null
-                                        ? toQuantity(item.quantity_accepted)
-                                        : "—"}
-                                    </TableCell>
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {item.quantity_damaged != null
-                                        ? toQuantity(item.quantity_damaged)
-                                        : "—"}
-                                    </TableCell>
-                                    {/* Shortage — damaged plus missing, derived
+                                    </div>
+                                  </TableCell>
+                                )}
+                                <TableCell className="whitespace-nowrap">
+                                  <div className="flex flex-col">
+                                    <span>
+                                      {item.inward_record_item.batch_number ||
+                                        "—"}
+                                    </span>
+                                    {(() => {
+                                      const unit = inwardItem?.drug_id
+                                        ? unitForDrugId(inwardItem.drug_id)
+                                        : undefined;
+                                      return unit ? (
+                                        <span className="text-xs text-gray-500">
+                                          {t("pack")}: {unit.gstrUnitName} (
+                                          {packSizeOf(unit)})
+                                        </span>
+                                      ) : null;
+                                    })()}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                  {formatDate(
+                                    item.inward_record_item.expiry_date,
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  {/* Nothing received means no CARE product, so fall back to the drug's mapped one. */}
+                                  {item.product_knowledge?.name ||
+                                    (inwardItem?.drug_id
+                                      ? productKnowledgeByDrugId.get(
+                                          inwardItem.drug_id,
+                                        )?.name
+                                      : undefined) ||
+                                    "—"}
+                                </TableCell>
+                                {indexInGroup === 0 && (
+                                  <TableCell rowSpan={group.length}>
+                                    {requestedQuantityForInwardItem(
+                                      item.inward_record_item.id,
+                                    ) ?? "—"}
+                                  </TableCell>
+                                )}
+                                <TableCell>
+                                  {item.quantity_dispatched != null
+                                    ? toQuantity(item.quantity_dispatched)
+                                    : "—"}
+                                </TableCell>
+                                {/* Physically received — good plus damaged. */}
+                                <TableCell>
+                                  {toQuantity(item.quantity_accepted) +
+                                    toQuantity(item.quantity_damaged)}
+                                </TableCell>
+                                <TableCell
+                                  className={cn(
+                                    toQuantity(item.quantity_accepted) > 0 &&
+                                      "font-semibold text-green-700",
+                                  )}
+                                >
+                                  {item.quantity_accepted != null
+                                    ? toQuantity(item.quantity_accepted)
+                                    : "—"}
+                                </TableCell>
+                                <TableCell>
+                                  {item.quantity_damaged != null
+                                    ? toQuantity(item.quantity_damaged)
+                                    : "—"}
+                                </TableCell>
+                                {/* Shortage — damaged plus missing, derived
                                       the same way the items form shows it. */}
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {shortageOf(item)}
-                                    </TableCell>
-                                    {/* What the order still needs: requested
+                                <TableCell>{shortageOf(item)}</TableCell>
+                                {/* What the order still needs: requested
                                         less what came in good condition. */}
-                                    {indexInGroup === 0 && (
-                                      <TableCell
-                                        rowSpan={group.length}
-                                        className={cn(
-                                          "p-2 text-sm text-right tabular-nums",
-                                          !!remaining &&
-                                            "font-semibold text-red-700",
-                                        )}
-                                      >
-                                        {remaining ?? "—"}
-                                      </TableCell>
+                                {indexInGroup === 0 && (
+                                  <TableCell
+                                    rowSpan={group.length}
+                                    className={cn(
+                                      !!remaining &&
+                                        "font-semibold text-red-700",
                                     )}
-                                    <TableCell className="p-2">
-                                      <Badge
-                                        className="rounded-sm"
-                                        variant={
-                                          RECORD_DELIVERY_ITEM_STATUS_VARIANTS[
-                                            item.status
-                                          ] ?? "secondary"
-                                        }
-                                      >
-                                        {t(
-                                          RECORD_DELIVERY_ITEM_STATUS_LABELS[
-                                            item.status
-                                          ] ?? item.status,
-                                        )}
-                                      </Badge>
-                                    </TableCell>
-                                  </TableRow>
-                                );
-                              }),
-                            )}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    </div>
+                                  >
+                                    {remaining ?? "—"}
+                                  </TableCell>
+                                )}
+                                <TableCell>
+                                  <Badge
+                                    variant={
+                                      RECORD_DELIVERY_ITEM_STATUS_VARIANTS[
+                                        item.status
+                                      ] ?? "secondary"
+                                    }
+                                  >
+                                    {t(
+                                      RECORD_DELIVERY_ITEM_STATUS_LABELS[
+                                        item.status
+                                      ] ?? item.status,
+                                    )}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          }),
+                        )}
+                      </TableBody>
+                    </Table>
                   )}
                   {canApproveDelivery && !isEditingSaved && (
-                    <div className="flex flex-col gap-2 justify-between bg-white p-2 border border-gray-200 rounded-md sm:flex-row sm:items-center">
-                      <div className="flex flex-col gap-2">
-                        <p className="font-bold">
-                          {t("review_and_complete_delivery")}
-                        </p>
-                        <span className="text-sm text-gray-500">
-                          {t("review_and_complete_delivery_description")}
-                        </span>
-                      </div>
-                      <div className="flex flex-col-reverse gap-2 shrink-0 sm:flex-row">
-                        <Button
-                          type="button"
-                          onClick={() => approveDeliveryMutation.mutate()}
-                          disabled={
-                            approveDeliveryMutation.isPending ||
-                            startEditMutation.isPending
-                          }
-                        >
-                          {approveDeliveryMutation.isPending && (
-                            <Loader2Icon className="size-4 animate-spin" />
-                          )}
-                          {approveDeliveryMutation.isPending
-                            ? t("saving")
-                            : t("mark_as_completed")}
-                          <ShortcutBadge actionId="mark-as" />
-                        </Button>
-                      </div>
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        onClick={() => approveDeliveryMutation.mutate()}
+                        disabled={
+                          approveDeliveryMutation.isPending ||
+                          startEditMutation.isPending
+                        }
+                      >
+                        {approveDeliveryMutation.isPending && (
+                          <Loader2Icon className="size-4 animate-spin" />
+                        )}
+                        {approveDeliveryMutation.isPending
+                          ? t("saving")
+                          : t("mark_as_completed")}
+                        <ShortcutBadge actionId="mark-as" />
+                      </Button>
                     </div>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             )}
 
             {fields.length > 0 && (
-              <Card className="bg-gray-50 py-4 rounded-md">
-                <CardContent className="space-y-4">
-                  {renderItemsForm(form, fields, onSubmit, isProcessing, true)}
-                </CardContent>
-              </Card>
+              <div className="space-y-4">
+                {renderItemsForm(form, fields, onSubmit, isProcessing, true)}
+              </div>
             )}
           </>
         )}

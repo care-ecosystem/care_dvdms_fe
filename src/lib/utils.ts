@@ -258,3 +258,18 @@ export function downloadAllProductMappings(
   ];
   downloadCsv("product_mappings.csv", "\uFEFF" + rows.join("\n"));
 }
+
+export const keysOf = <T extends object>(obj: T) =>
+  Object.keys(obj) as (keyof T)[];
+
+export const entriesOf = <T extends object>(obj: T) =>
+  Object.entries(obj) as [keyof T, T[keyof T]][];
+
+export const formatName = (
+  user: { first_name: string; last_name: string; username: string },
+  _hidePrefixSuffix?: boolean,
+) =>
+  [user.first_name, user.last_name]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ") || user.username;

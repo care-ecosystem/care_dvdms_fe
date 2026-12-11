@@ -135,7 +135,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "justify-between h-9 min-h-9 w-full px-3 py-2 font-normal",
+            "justify-between h-10 min-h-10 w-full px-3 py-2",
             "hover:bg-gray-50 hover:text-gray-900",
             disabled && "opacity-50 cursor-not-allowed",
             className,
@@ -154,7 +154,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
       </PopoverTrigger>
 
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] max-w-[420px] p-0 shadow-lg border-0"
+        className="w-[var(--anchor-width)] min-w-[300px] max-w-[420px] p-0 shadow-lg border-0"
         align="start"
         sideOffset={4}
         onWheel={(e) => e.stopPropagation()}
@@ -225,7 +225,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
                         key={type}
                         value={type}
                         onSelect={() => handleTypeSelect(type)}
-                        className="flex items-center justify-between px-3 py-3 cursor-pointer transition-colors duration-150 border-b border-gray-200 last:border-b-0"
+                        className="flex items-center justify-between px-3 py-3 cursor-pointer hover:bg-gray-50 hover:text-gray-900 transition-colors duration-150 border-b border-gray-200 last:border-b-0"
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <FolderOpen className="h-5 w-5 text-gray-500 shrink-0" />
@@ -241,7 +241,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
                         key={store.hstnumStoreId}
                         value={`${store.hststrStoreName} ${store.hstnumStoreId}`}
                         onSelect={() => handleStoreSelect(store)}
-                        className="flex items-center justify-between px-3 py-3 cursor-pointer transition-colors duration-150 border-b border-gray-200 last:border-b-0"
+                        className="flex items-center justify-between px-3 py-3 cursor-pointer hover:bg-gray-50 hover:text-gray-900 transition-colors duration-150 border-b border-gray-200 last:border-b-0"
                       >
                         <span className="font-medium text-sm truncate">
                           {store.hststrStoreName} ({store.hstnumStoreId})

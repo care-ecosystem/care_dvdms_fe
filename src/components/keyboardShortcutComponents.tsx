@@ -1,31 +1,30 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { Kbd } from "@/components/ui/kbd";
 
 import { useShortcutDisplay } from "@/context/ShortcutContext";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { cn } from "@/lib/utils";
+import { cva, type VariantProps } from "class-variance-authority";
 
-const keyboardShortcutBadgeVariants = cva(
-  "h-5 min-w-5 flex justify-center px-1 rounded border font-medium text-xs",
-  {
-    variants: {
-      variant: {
-        default:
-          "bg-linear-to-b from-white to-gray-200 border-gray-200 text-gray-700",
-        primary: "border-gray-200/20 font-normal",
-        secondary: "bg-gray-50 text-gray-700",
-      },
-      position: {
-        "top-right": "absolute top-1 right-1",
-        "bottom-right": "absolute bottom-1 right-1",
-        "top-left": "absolute top-1 left-1",
-        "bottom-left": "absolute bottom-1 left-1",
-      },
+const keyboardShortcutBadgeVariants = cva("", {
+  variants: {
+    variant: {
+      default: "",
+      primary: "",
+      classic_primary: "",
+      secondary: "",
+      destructive: "",
     },
-    defaultVariants: {
-      variant: "default",
+    position: {
+      "top-right": "absolute top-1 right-1",
+      "bottom-right": "absolute bottom-1 right-1",
+      "top-left": "absolute top-1 left-1",
+      "bottom-left": "absolute bottom-1 left-1",
     },
   },
-);
+  defaultVariants: {
+    variant: "default",
+  },
+});
 
 type KeyboardShortcutBadgeVariant = VariantProps<
   typeof keyboardShortcutBadgeVariants
@@ -42,7 +41,7 @@ interface KeyboardShortcutBadgeProps {
 
 /**
  * A reusable component that displays keyboard shortcuts as a small badge.
- * By default, no positioning is applied — use className or position prop for styling.
+ * By default, no positioning is applied - use className or position prop for styling.
  */
 export function KeyboardShortcutBadge({
   shortcut,
@@ -51,13 +50,21 @@ export function KeyboardShortcutBadge({
   alwaysShow = true,
   actionId,
   variant = "default",
-}: KeyboardShortcutBadgeProps) {
+}: KeyboardShortcutBadgeProps &
+  VariantProps<typeof keyboardShortcutBadgeVariants>) {
   const { isOptionPressed } = useKeyboardShortcuts([], {}, {});
 
   const shouldShowVisually = shortcut && (alwaysShow || isOptionPressed);
 
   return (
-    <div
+    <Kbd
+      variant={
+        variant === "primary" || variant === "classic_primary"
+          ? "primary"
+          : variant === "destructive"
+            ? "destructive"
+            : "default"
+      }
       data-shortcut-id={actionId}
       className={cn(
         keyboardShortcutBadgeVariants({ variant, position }),
@@ -66,14 +73,16 @@ export function KeyboardShortcutBadge({
       )}
     >
       {shortcut}
-    </div>
+    </Kbd>
   );
 }
 
 /**
- * Simple component that takes an actionId and displays the keyboard shortcut badge.
- * Uses the current shortcut context hierarchy (set via useShortcutSubContext) to
- * resolve the actionId to a key binding.
+ * Simple component that takes an actionId and displays the keyboard shortcut badge
+ * This is the simplest API - just pass the actionId and it handles everything
+ * By default, no positioning is applied - use className or position prop for styling.
+ *
+ * This component automatically uses the current shortcut context hierarchy.
  */
 export function ShortcutBadge({
   actionId,

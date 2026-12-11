@@ -31,7 +31,7 @@ import {
   FilterUser,
   longDateRangeOptions,
 } from "@/components/ui/multi-filter/utils/Utils";
-import { Pagination } from "@/components/ui/pagination";
+import Pagination from "@/components/Pagination";
 import {
   ShortcutProvider,
   useShortcutSubContext,
@@ -351,12 +351,12 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
   );
 
   const renderFilters = () => (
-    <div className="flex flex-wrap items-start gap-2 pb-2">
+    <div className="flex flex-wrap items-start gap-4 pb-2">
       {currentTab !== "unsent" && (
         <div className="relative w-full sm:w-auto">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-500" />
+          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 z-10 size-5 -translate-y-1/2 text-gray-400" />
           <Input
-            className="h-9 w-full pl-10 sm:w-64"
+            className="w-full pl-10 sm:w-64"
             placeholder={t("search_indent_no")}
             aria-label={t("eaushadhi_indent_no")}
             value={filters.indentNo}
@@ -376,7 +376,7 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
 
   if (!isConfigLoading && !configuredLocationId) {
     return (
-      <div className="md:px-6 py-0 space-y-4 min-w-0">
+      <div className="py-4 space-y-4 min-w-0">
         {renderHeading()}
         <DvdmsNotConfigured hasInstitute={!!institute} />
       </div>
@@ -384,7 +384,7 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
   }
 
   return (
-    <div className="md:px-6 py-0 space-y-4 min-w-0">
+    <div className="py-4 space-y-4 min-w-0">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         {renderHeading()}
         <div className="flex items-center gap-2">
@@ -393,7 +393,7 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
             onClick={() => createOrder()}
             disabled={isCreatingOrder}
           >
-            <PlusIcon />
+            <PlusIcon className="size-4" />
             {isCreatingOrder ? t("creating") : t("create_order")}
             <ShortcutBadge actionId="create-order" />
           </Button>
@@ -404,17 +404,15 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
         value={currentTab}
         onValueChange={(value) => handleTabChange(value as TabValue)}
       >
-        <TabsList className="w-full justify-evenly sm:justify-start border-b rounded-none bg-transparent p-0 h-auto overflow-x-auto">
-          {TABS_CONFIG.map((tab) => (
-            <TabsTrigger
-              key={tab.value}
-              value={tab.value}
-              className="border-b-3 px-2.5 py-1 font-semibold text-gray-600 hover:text-gray-900 data-[state=active]:border-b-primary-700  data-[state=active]:text-primary-800 data-[state=active]:bg-transparent data-[state=active]:shadow-none rounded-none"
-            >
-              {t(tab.label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="w-full overflow-x-auto">
+          <TabsList variant="line" className="justify-evenly sm:justify-start">
+            {TABS_CONFIG.map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value}>
+                {t(tab.label)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
         {TABS_CONFIG.map((tab) => (
           <TabsContent
@@ -433,12 +431,14 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
               outwardByOrderId={outwardByOrderId}
               skeletonCount={PAGE_SIZE}
             />
-            <Pagination
-              page={page}
-              pageSize={PAGE_SIZE}
-              totalCount={data?.count ?? 0}
-              onPageChange={setPage}
-            />
+            {(data?.count ?? 0) > PAGE_SIZE && (
+              <Pagination
+                data={{ totalCount: data?.count ?? 0 }}
+                cPage={page}
+                defaultPerPage={PAGE_SIZE}
+                onChange={(next) => setPage(next)}
+              />
+            )}
           </TabsContent>
         ))}
       </Tabs>

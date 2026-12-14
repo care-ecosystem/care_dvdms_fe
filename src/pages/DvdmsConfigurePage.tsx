@@ -68,7 +68,7 @@ import { Organization } from "@/types/organization";
 const getErrorMessage = (error: unknown) =>
   (error as { message?: string })?.message;
 
-const SHOW_SUBSTORES = false;
+const SHOW_SUBSTORES = true;
 const ID_CHANGE_WARNING_DELAY_MS = 600;
 const SUPPLIER_ORG_TYPE = "product_supplier";
 const EMPTY_STORES: DvdmsLookupStore[] = [];

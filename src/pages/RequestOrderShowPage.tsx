@@ -940,6 +940,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         queryKey: ["dvdms_record_delivery_detail"],
       });
       queryClient.invalidateQueries({
+        queryKey: ["dvdms_record_inward_detail"],
+      });
+      queryClient.invalidateQueries({
         queryKey: ["dvdms_record_order_status", institute?.id, requestOrderId],
       });
     },

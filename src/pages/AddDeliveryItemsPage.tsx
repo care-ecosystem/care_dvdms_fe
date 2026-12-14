@@ -1205,9 +1205,10 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     onSuccess: () => {
       toast.success(t("record_delivery_approved"));
     },
-    onError: (error: unknown) => {
+    onError: async (error: unknown) => {
       const code = (error as { data?: { code?: string } })?.data?.code;
       if (code === DvdmsErrorCode.issueChanged) {
+        await invalidateDeliveryQueries();
         form.reset({ items: [] });
         setIssueChangedStage("before_completion");
         return;

@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { I18N_NAMESPACE } from "@/lib/constants";
 
 /** Whether DVDMS changed the issue before or after the delivery was marked as completed. */
 export type IssueChangedStage = "before_completion" | "after_completion";
@@ -45,7 +46,7 @@ const IssueChangedDialog: FC<IssueChangedDialogProps> = ({
   stage,
   onClose,
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(I18N_NAMESPACE);
   // Keep the last stage so the text doesn't change while the dialog fades out.
   const lastStage = useRef<IssueChangedStage>("before_completion");
   if (stage) lastStage.current = stage;

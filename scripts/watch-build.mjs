@@ -24,8 +24,6 @@ const build = () => {
   });
 };
 
-// Editors and tools create short-lived temp files; watching one that is already gone
-// errors and closes the watcher, so start a fresh one.
 const watchDir = (dir) =>
   watch(dir, { recursive: true }, () => {
     clearTimeout(timer);

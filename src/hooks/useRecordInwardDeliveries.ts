@@ -38,7 +38,6 @@ export default function useRecordInwardDeliveries(
         requests: inwardRecords.map((record) => ({
           url: apis.recordInwards.deliveriesPath(instituteId!, record.id),
           method: HttpMethod.GET,
-          // ponytail: one page; an inward with over 100 deliveries would be cut off
           body: { limit: LIST_ALL_PAGE_SIZE, ordering: "-created_date" },
           reference_id: record.id,
         })),

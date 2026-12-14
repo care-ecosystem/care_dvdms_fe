@@ -33,6 +33,9 @@ import {
 } from "@/lib/paths";
 import { chunk, cn, parseLookupId } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import IssueChangedDialog, {
+  IssueChangedStage,
+} from "@/components/IssueChangedDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -71,6 +74,7 @@ import {
   DvdmsIndentStatus,
   RecordOrder,
   RecordOrderOutward,
+  DvdmsErrorCode,
   dvdmsErrorKey,
   isRecordDeliveryReceived,
   toDvdmsIndentStatusKey,
@@ -913,6 +917,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     },
   });
 
+  const [issueChangedStage, setIssueChangedStage] =
+    useState<IssueChangedStage | null>(null);
+
   const fetchInwardsMutation = useMutation({
     mutationFn: () => {
       if (!institute?.id || !recordOrder?.id) {
@@ -1097,10 +1104,15 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                 isAwaitingFirstIssue
                   ? refreshInwards()
                   : fetchInwardsMutation.mutate(undefined, {
-                      onSuccess: () =>
-                        toast.success(t("eaushadhi_status_synced")),
-                      onError: () =>
-                        toast.error(t("eaushadhi_status_sync_failed")),
+                      onSuccess: (result) =>
+                        result.issue_changed
+                          ? setIssueChangedStage("before_completion")
+                          : toast.success(t("eaushadhi_status_synced")),
+                      onError: (error) =>
+                        (error as { data?: { code?: string } }).data?.code ===
+                        DvdmsErrorCode.issueChangedAfterCompletion
+                          ? setIssueChangedStage("after_completion")
+                          : toast.error(t("eaushadhi_status_sync_failed")),
                     })
               }
               disabled={
@@ -1584,6 +1596,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
           onTabChange={setCurrentTab}
         />
       </div>
+      <IssueChangedDialog
+        stage={issueChangedStage}
+        onClose={() => setIssueChangedStage(null)}
+      />
     </div>
   );
 };

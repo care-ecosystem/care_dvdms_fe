@@ -56,6 +56,7 @@ import {
   RecordOrderOutward,
   RecordOrderPayload,
   RecordOrderUpdatePayload,
+  FetchInwardsResponse,
 } from "@/types/recordOrder";
 import {
   RecordItemOrder,
@@ -312,7 +313,7 @@ export const apis = {
         params,
       ),
     fetchInwards: (instituteId: string, recordOrderId: string) =>
-      request<RecordOrderOutward>(
+      request<FetchInwardsResponse>(
         `/api/care_dvdms/institute/${instituteId}/record_order/${recordOrderId}/outward/fetch-inwards/`,
         HttpMethod.POST,
       ),
@@ -455,6 +456,15 @@ export const apis = {
     ) =>
       request<void>(
         `/api/care_dvdms/institute/${instituteId}/record_inwards/${recordInwardId}/delivery/${recordDeliveryId}/retry-acknowledgement/`,
+        HttpMethod.POST,
+      ),
+    validateDeliveryIssue: (
+      instituteId: string,
+      recordInwardId: string,
+      recordDeliveryId: string,
+    ) =>
+      request<void>(
+        `/api/care_dvdms/institute/${instituteId}/record_inwards/${recordInwardId}/delivery/${recordDeliveryId}/validate-issue/`,
         HttpMethod.POST,
       ),
   },

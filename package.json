@@ -5,8 +5,8 @@
   "main": "src/index.tsx",
   "type": "module",
   "scripts": {
-    "dev": "vite preview & vite build --watch",
-    "start": "vite build --watch & vite preview --port 5177",
+    "dev": "vite preview & node scripts/watch-build.mjs",
+    "start": "node scripts/watch-build.mjs & vite preview --port 5177",
     "build": "node scripts/build-version.cjs && vite build",
     "build:version": "node scripts/build-version.cjs",
     "preview": "vite preview"

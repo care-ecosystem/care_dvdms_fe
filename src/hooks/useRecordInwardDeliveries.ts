@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apis } from "@/apis";
 import { HttpMethod, PaginatedResponse } from "@/apis/types";
-import { LIST_FETCH_LIMIT } from "@/lib/constants";
+import { LIST_ALL_PAGE_SIZE } from "@/lib/constants";
 import { listAllBatched } from "@/lib/listAllBatched";
 import { RecordDelivery, RecordInward } from "@/types/recordOrder";
 
@@ -38,7 +38,8 @@ export default function useRecordInwardDeliveries(
         requests: inwardRecords.map((record) => ({
           url: apis.recordInwards.deliveriesPath(instituteId!, record.id),
           method: HttpMethod.GET,
-          body: { limit: LIST_FETCH_LIMIT, ordering: "-created_date" },
+          // ponytail: one page; an inward with over 100 deliveries would be cut off
+          body: { limit: LIST_ALL_PAGE_SIZE, ordering: "-created_date" },
           reference_id: record.id,
         })),
       });

@@ -44,6 +44,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import IssueChangedDialog, {
+  IssueChangedStage,
+} from "@/components/IssueChangedDialog";
 import { Form } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -85,6 +88,8 @@ import {
   RecordDeliveryItemStatus,
   RecordDeliveryStatus,
   RecordInwardItem,
+  DVDMS_ERROR_KEYS,
+  DvdmsErrorCode,
   dvdmsErrorKey,
   isRecordDeliveryReceived,
 } from "@/types/recordOrder";
@@ -1095,6 +1100,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     saveEditMutation.mutate(data.items);
   }, onInvalidItems(editForm));
 
+  const [issueChangedStage, setIssueChangedStage] =
+    useState<IssueChangedStage | null>(null);
+
   const approveDeliveryMutation = useMutation({
     mutationFn: async () => {
       if (!institute?.id || !inwardRecord?.id || !recordDelivery?.id) {
@@ -1103,6 +1111,12 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       const instituteId = institute.id;
       const inwardRecordId = inwardRecord.id;
       const recordDeliveryId = recordDelivery.id;
+
+      await apis.recordInwards.validateDeliveryIssue(
+        instituteId,
+        inwardRecordId,
+        recordDeliveryId,
+      );
       const deliveryOrder = recordDelivery.delivery_order;
 
       const chunks = chunk(pendingSavedItems, MAX_ITEMS_PER_APPROVAL_BATCH);
@@ -1192,6 +1206,22 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       toast.success(t("record_delivery_approved"));
     },
     onError: (error: unknown) => {
+      const code = (error as { data?: { code?: string } })?.data?.code;
+      if (code === DvdmsErrorCode.issueChanged) {
+        form.reset({ items: [] });
+        setIssueChangedStage("before_completion");
+        return;
+      }
+      if (code === DvdmsErrorCode.issueChangedAfterCompletion) {
+        setIssueChangedStage("after_completion");
+        return;
+      }
+      if (code && DVDMS_ERROR_KEYS[code]) {
+        toast.error(
+          t(dvdmsErrorKey({ code, sync_type: DvdmsSyncType.fetch_issue })),
+        );
+        return;
+      }
       toast.error(errorMessageOf(error) || t("record_delivery_approve_failed"));
     },
     // Items may have been approved even if completing the delivery failed.
@@ -1793,6 +1823,10 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
           </>
         )}
       </div>
+      <IssueChangedDialog
+        stage={issueChangedStage}
+        onClose={() => setIssueChangedStage(null)}
+      />
     </div>
   );
 };

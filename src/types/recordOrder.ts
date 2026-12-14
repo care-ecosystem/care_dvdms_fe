@@ -108,6 +108,11 @@ export const isOutwardWithDvdms = (status?: string | null) =>
   status === RecordOrderOutwardStatus.created ||
   status === RecordOrderOutwardStatus.submitted;
 
+/** `issue_changed` is true when DVDMS had changed an already stored issue and its items were replaced. */
+export interface FetchInwardsResponse extends RecordOrderOutward {
+  issue_changed: boolean;
+}
+
 export interface RecordOrderOutward {
   id: string;
   record_order_id: string;
@@ -138,6 +143,10 @@ export enum DvdmsErrorCode {
   rejected = "DVDMS_REJECTED",
   /** The failure was on our side. */
   internal = "INTERNAL_ERROR",
+  /** DVDMS changed an issue whose delivery items were entered; they were cleared. */
+  issueChanged = "ISSUE_CHANGED",
+  /** DVDMS changed an issue whose stock was already added; nothing was changed. */
+  issueChangedAfterCompletion = "ISSUE_CHANGED_AFTER_COMPLETION",
 }
 
 export const DVDMS_ERROR_KEYS: Record<string, string> = {

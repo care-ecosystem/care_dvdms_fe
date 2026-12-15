@@ -311,8 +311,8 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
         supplier_id: z
           .string()
           .refine(requiredIfInstitute, t("supplier_required")),
-        store_mapping_id: z.custom<string | undefined>(),
-        supplier_mapping_id: z.custom<string | undefined>(),
+        store_mapping_id: z.custom<string | undefined>().optional(),
+        supplier_mapping_id: z.custom<string | undefined>().optional(),
       }),
       substores: z.array(
         z.object({
@@ -322,7 +322,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
             (value) => !!value,
             t("location_required"),
           ),
-          store_mapping_id: z.custom<string | undefined>(),
+          store_mapping_id: z.custom<string | undefined>().optional(),
         }),
       ),
     });

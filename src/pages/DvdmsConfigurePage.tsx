@@ -54,13 +54,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  DvdmsFacilityConfig,
-  DvdmsInstitutePayload,
-  DvdmsLookupStore,
-  DvdmsStoreMeta,
-  DvdmsSupplierMapping,
-} from "@/types/dvdms_config";
+import { DvdmsFacilityConfig, DvdmsSupplierMapping } from "@/types/dvdmsConfig";
+import { DvdmsInstitutePayload } from "@/types/dvdmsInstitute";
+import { DvdmsLookupStore } from "@/types/dvdmsLookup";
+import { DvdmsStoreMeta } from "@/types/dvdmsStore";
 import { LocationRead } from "@/types/location";
 import { Organization } from "@/types/organization";
 

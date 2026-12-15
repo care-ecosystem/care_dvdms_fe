@@ -23,25 +23,25 @@ import {
   Product,
   ProductCreatePayload,
 } from "@/types/inventory";
+import { DvdmsInstitute, DvdmsInstitutePayload } from "@/types/dvdmsInstitute";
 import {
-  DvdmsInstitute,
-  DvdmsInstitutePayload,
   DvdmsLookupDrug,
   DvdmsLookupGroup,
   DvdmsLookupStore,
   DvdmsLookupSubgroup,
   DvdmsLookupUnit,
-  DvdmsProductMapping,
-  DvdmsProductMappingCreatePayload,
-  DvdmsProductMappingUpdatePayload,
+} from "@/types/dvdmsLookup";
+import {
   DvdmsStoreMapping,
   DvdmsStoreMappingPayload,
   DvdmsStoreMappingUpdatePayload,
+  DvdmsInstituteStore,
+} from "@/types/dvdmsStore";
+import {
   DvdmsSupplierOrgMapping,
   DvdmsSupplierOrgMappingPayload,
   DvdmsSupplierOrgMappingUpdatePayload,
-  DvdmsInstituteStore,
-} from "@/types/dvdms_config";
+} from "@/types/dvdmsSupplier";
 import {
   RecordDelivery,
   RecordDeliveryDetail,
@@ -61,7 +61,12 @@ import {
   RecordItemOrder,
   RecordItemOrderPayload,
 } from "@/types/recordOrderItem";
-import { RecordOrderProductMapping } from "@/types/productMapping";
+import {
+  DvdmsProductMapping,
+  DvdmsProductMappingCreatePayload,
+  DvdmsProductMappingUpdatePayload,
+  RecordOrderProductMapping,
+} from "@/types/productMapping";
 import { RequestOrder, RequestOrderCreatePayload } from "@/types/requestOrder";
 import {
   SUPPLY_DELIVERY_ITEM_TYPE,
@@ -179,9 +184,7 @@ export const apis = {
   supplyDeliveries: {
     path: "/api/v1/supply_delivery/",
     list: (params: {
-      facility: string;
-      request_order?: string;
-      order?: string;
+      order: string;
       limit?: number;
       offset?: number;
       ordering?: string;
@@ -201,7 +204,7 @@ export const apis = {
       `${apis.supplyDeliveries.path}${supplyDeliveryId}/`,
     upsertPath: "/api/v1/supply_delivery/upsert/",
     upsert: (datapoints: SupplyDeliveryUpsertPayload[]) =>
-      request<SupplyDeliveryRetrieve>(
+      request<SupplyDeliveryRetrieve[]>(
         apis.supplyDeliveries.upsertPath,
         HttpMethod.POST,
         { datapoints },

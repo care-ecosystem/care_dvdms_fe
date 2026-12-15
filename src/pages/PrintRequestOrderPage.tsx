@@ -183,7 +183,7 @@ const PrintRequestOrderPage: FC<PrintRequestOrderPageProps> = ({
               <div>
                 <DetailRow
                   label={t("deliver_to")}
-                  value={order.destination?.name ?? "—"}
+                  value={order.destination.name}
                 />
                 {order.origin && (
                   <DetailRow label={t("origin")} value={order.origin.name} />

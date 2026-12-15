@@ -79,7 +79,7 @@ import {
 } from "@/types/recordOrder";
 import { SupplyRequest } from "@/types/supplyRequest";
 import {
-  ProductMapping,
+  DvdmsProductMapping,
   RecordOrderProductMapping,
 } from "@/types/productMapping";
 import { RecordItemOrderDrug } from "@/types/recordOrderItem";
@@ -91,7 +91,7 @@ import {
   DvdmsLookupDrug,
   DvdmsLookupGroup,
   DvdmsLookupSubgroup,
-} from "@/types/dvdms_config";
+} from "@/types/dvdmsLookup";
 import useRecordInwardDeliveries from "@/hooks/useRecordInwardDeliveries";
 
 type RequestOrderShowPageProps = {
@@ -459,6 +459,14 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     isLoading: isInwardsLoading,
   } = useRecordInwardDeliveries(institute?.id, outward?.id);
 
+  const deliveryOrderIds = [
+    ...new Set(
+      [...deliveriesByInwardId.values()]
+        .flat()
+        .map((delivery) => delivery.delivery_order.id),
+    ),
+  ];
+
   const isIssuesLoading =
     isInstitutePending ||
     (isRecordOrderEnabled && isRecordOrderPending) ||
@@ -491,12 +499,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   );
 
   const suggestedDrugBySupplyRequestId = new Map(
-    (productMappings ?? [])
-      .filter((mapping) => mapping.product_mapping)
-      .map((mapping) => [
-        mapping.supply_request.id,
-        mapping.product_mapping!.eaushadhi_drug_details,
-      ]),
+    [...defaultMappingBySupplyRequestId].map(([id, mapping]) => [
+      id,
+      mapping.eaushadhi_drug_details,
+    ]),
   );
 
   const [lookupGroupsData, setLookupGroupsData] = useState<
@@ -597,9 +603,11 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   const drugsNeedingLookupNames = useMemo(
     () => [
       ...(recordItemOrdersData?.results ?? []).map((item) => item.drug),
-      ...(productMappings ?? [])
-        .map((mapping) => mapping.product_mapping?.eaushadhi_drug_details)
-        .filter((drug): drug is RecordItemOrderDrug => !!drug),
+      ...(productMappings ?? []).flatMap((mapping) =>
+        mapping.product_mapping
+          ? [mapping.product_mapping.eaushadhi_drug_details]
+          : [],
+      ),
     ],
     [recordItemOrdersData, productMappings],
   );
@@ -1082,7 +1090,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
               </span>{" "}
               {t("to")}{" "}
               <span className="font-semibold text-gray-700">
-                {order.destination?.name || t("destination")}
+                {order.destination.name}
               </span>
             </p>
           </div>
@@ -1222,7 +1230,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                 {t("deliver_to")}
               </label>
               <div className="text-lg font-semibold text-gray-950 wrap-break-word">
-                {order.destination?.name ?? "—"}
+                {order.destination.name}
               </div>
             </div>
 
@@ -1457,7 +1465,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   defaultMappingBySupplyRequestId.get(item.id);
 
                                 const mappingSources: {
-                                  mapping: ProductMapping;
+                                  mapping: DvdmsProductMapping;
                                   heading: string;
                                 }[] = defaultMapping
                                   ? [
@@ -1499,7 +1507,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   `${SUGGESTION_OPTION_PREFIX}${appliedSuggestion.id}`;
 
                                 const applySuggestion = (
-                                  mapping: ProductMapping,
+                                  mapping: DvdmsProductMapping,
                                 ) => {
                                   const drug = mapping.eaushadhi_drug_details;
                                   const groupId = parseLookupId(drug.group_id);
@@ -2086,8 +2094,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                     </div>
 
                     <OrderSummaryTable
-                      facilityId={facilityId}
                       requestOrderId={requestOrderId}
+                      deliveryOrderIds={deliveryOrderIds}
+                      isDeliveryOrdersLoading={isInwardsLoading}
                     />
                   </CardContent>
                 </Card>

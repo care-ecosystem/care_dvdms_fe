@@ -21,9 +21,31 @@ import {
 } from "@/types/supplyDelivery";
 
 type OrderSummaryTableProps = {
-  facilityId: string;
   requestOrderId: string;
+  deliveryOrderIds: string[];
+  isDeliveryOrdersLoading?: boolean;
 };
+
+const listAll = async <T,>(
+  fetchPage: (offset: number) => Promise<{ count: number; results: T[] }>,
+) => {
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += LIST_FETCH_LIMIT) {
+    const page = await fetchPage(offset);
+    rows.push(...page.results);
+    if (page.results.length === 0 || rows.length >= page.count) break;
+  }
+  return rows;
+};
+
+const listAllSupplyDeliveries = (orderId: string) =>
+  listAll((offset) =>
+    apis.supplyDeliveries.list({
+      order: orderId,
+      limit: LIST_FETCH_LIMIT,
+      offset,
+    }),
+  );
 
 type SummaryRow = {
   key: string;
@@ -45,33 +67,34 @@ const countsAsReceived = (delivery: SupplyDeliveryListItem) =>
  * requested quantity.
  */
 const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
-  facilityId,
   requestOrderId,
+  deliveryOrderIds,
+  isDeliveryOrdersLoading = false,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
 
   const { data: supplyRequests, isLoading: isLoadingRequests } = useQuery({
     queryKey: ["supplyRequests", requestOrderId, "order-summary"],
     queryFn: () =>
-      apis.supplyRequests.list({
-        order: requestOrderId,
-        limit: LIST_FETCH_LIMIT,
-      }),
+      listAll((offset) =>
+        apis.supplyRequests.list({
+          order: requestOrderId,
+          limit: LIST_FETCH_LIMIT,
+          offset,
+        }),
+      ),
   });
 
   const { data: deliveries, isLoading: isLoadingDeliveries } = useQuery({
-    queryKey: ["supplyDeliveries", facilityId, requestOrderId],
-    queryFn: () =>
-      apis.supplyDeliveries.list({
-        facility: facilityId,
-        request_order: requestOrderId,
-        limit: LIST_FETCH_LIMIT,
-      }),
+    queryKey: ["supplyDeliveries", deliveryOrderIds],
+    queryFn: async () =>
+      (await Promise.all(deliveryOrderIds.map(listAllSupplyDeliveries))).flat(),
+    enabled: deliveryOrderIds.length > 0,
   });
 
   const rows = useMemo<SummaryRow[]>(() => {
     const byRequestId = new Map<string, SummaryRow>(
-      (supplyRequests?.results ?? []).map((supplyRequest) => [
+      (supplyRequests ?? []).map((supplyRequest) => [
         supplyRequest.id,
         {
           key: supplyRequest.id,
@@ -83,7 +106,7 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
     );
     const unrequested: SummaryRow[] = [];
 
-    for (const delivery of deliveries?.results ?? []) {
+    for (const delivery of deliveries ?? []) {
       if (!countsAsReceived(delivery)) continue;
 
       const quantity = toQuantity(delivery.supplied_item_quantity);
@@ -109,7 +132,7 @@ const OrderSummaryTable: FC<OrderSummaryTableProps> = ({
     return [...byRequestId.values(), ...unrequested];
   }, [supplyRequests, deliveries]);
 
-  if (isLoadingRequests || isLoadingDeliveries) {
+  if (isLoadingRequests || isLoadingDeliveries || isDeliveryOrdersLoading) {
     return <TableSkeleton count={3} />;
   }
 

@@ -69,11 +69,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DvdmsProductMapping,
-  DvdmsProductMappingArchiveReason,
-} from "@/types/dvdms_config";
 import { ProductKnowledge, ResourceCategory } from "@/types/productKnowledge";
+import { DvdmsProductMapping } from "@/types/productMapping";
 import { validateCSV } from "@/utils/csvValidation";
 import type {
   DuplicateProductMappingCsvRow,
@@ -261,11 +258,14 @@ const useErrorToast = (message: string | null | undefined, id: string) =>
 const ACTIVE_FILTER = "active";
 const ARCHIVED_FILTER = "archived";
 
+const ARCHIVE_REASON_KEYS: Record<string, string> = {
+  PRODUCT_ARCHIVED: "archive_reason_product_archived",
+  DVDMS_CONFIG_CHANGED: "archive_reason_config_changed",
+};
+
 /** Locale key for an archive reason, falling back to the raw value. */
 const archiveReasonKey = (reason?: string | null) =>
-  reason === DvdmsProductMappingArchiveReason.product_archived
-    ? "archive_reason_product_archived"
-    : undefined;
+  reason ? ARCHIVE_REASON_KEYS[reason] : undefined;
 
 const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
   const { t } = useTranslation(I18N_NAMESPACE);

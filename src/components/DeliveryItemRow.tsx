@@ -14,7 +14,7 @@ import {
   DeliveryItemFormValues,
   DeliveryItemsFormValues,
 } from "@/types/deliveryItemForm";
-import { DvdmsLookupUnit } from "@/types/dvdms_config";
+import { DvdmsLookupUnit } from "@/types/dvdmsLookup";
 
 const QUANTITY_INPUT_CLASS = "h-9 w-full min-w-[3.5rem]";
 

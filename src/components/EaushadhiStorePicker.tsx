@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/popover";
 import { I18N_NAMESPACE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { DvdmsLookupStore } from "@/types/dvdms_config";
+import { DvdmsLookupStore } from "@/types/dvdmsLookup";
 
 export type EaushadhiStorePickerProps = {
   storeOptions: DvdmsLookupStore[];

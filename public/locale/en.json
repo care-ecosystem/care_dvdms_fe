@@ -33,7 +33,7 @@
   "browse_file": "Browse file",
   "cancel": "Cancel",
   "dvdms_issue_changed_title": "Issued items were modified in DVDMS",
-  "dvdms_issue_changed_before_completion_description": "The issuing store has changed what was issued against this indent, such as the drug, batch or quantity. The latest issued items have been loaded.",
+  "dvdms_issue_changed_before_completion_description": "The issuing store has changed what was issued against this indent. The latest issued items have been loaded.",
   "dvdms_issue_changed_before_completion_discarded": "Any delivery items you had entered for this issue were discarded.",
   "dvdms_issue_changed_before_completion_no_stock": "No stock was added to your inventory.",
   "dvdms_issue_changed_before_completion_reenter": "Check the updated items and enter the received quantities again.",

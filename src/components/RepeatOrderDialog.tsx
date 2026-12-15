@@ -1,4 +1,4 @@
-import { FC, ReactNode, useState } from "react";
+import { FC, ReactNode, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -62,8 +62,8 @@ const RepeatOrderDialog: FC<Props> = ({
   );
 
   const { mutate: repeatOrder, isPending } = useMutation({
-    mutationFn: () =>
-      apis.requestOrders.create(facilityId, {
+    mutationFn: async () => {
+      const newOrder = await apis.requestOrders.create(facilityId, {
         name: name.trim(),
         note: order.note ?? undefined,
         intent: order.intent,
@@ -74,8 +74,19 @@ const RepeatOrderDialog: FC<Props> = ({
         supplier: order.supplier?.id,
         origin: order.origin?.id,
         destination: order.destination.id,
-        tags: order.tags.map((tag) => ({ tag: tag.id })),
-      }),
+      });
+      if (order.tags.length > 0) {
+        // The order already exists; a tag failure must not report it as uncreated.
+        await apis.requestOrders
+          .setTags(
+            facilityId,
+            newOrder.id,
+            order.tags.map((tag) => tag.id),
+          )
+          .catch(() => toast.error(t("failed_to_update_tags")));
+      }
+      return newOrder;
+    },
     onSuccess: (newOrder) => {
       stashRepeatItems(newOrder.id, {
         facilityId,
@@ -171,10 +182,17 @@ const Detail: FC<{ label: string; children: ReactNode }> = ({
 type ByIdProps = Omit<Props, "order"> & { orderId: string };
 
 export const RepeatOrderById: FC<ByIdProps> = ({ orderId, ...props }) => {
-  const { data: order } = useQuery({
+  const { t } = useTranslation(I18N_NAMESPACE);
+  const { data: order, isError } = useQuery({
     queryKey: ["dvdms_request_order", props.facilityId, orderId],
     queryFn: () => apis.requestOrders.retrieve(props.facilityId, orderId),
   });
+  const { onClose } = props;
+  useEffect(() => {
+    if (!isError) return;
+    toast.error(t("repeat_order_load_failed"));
+    onClose();
+  }, [isError, onClose, t]);
   return order ? <RepeatOrderDialog order={order} {...props} /> : null;
 };
 

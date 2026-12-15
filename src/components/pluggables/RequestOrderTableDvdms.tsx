@@ -22,7 +22,6 @@ type RequestOrderTableProps = {
 };
 
 type Props = RequestOrderTableProps & {
-  /** Injected by the core override registry — the component being replaced. */
   __base: ComponentType<RequestOrderTableProps>;
 };
 

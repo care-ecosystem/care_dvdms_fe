@@ -481,6 +481,7 @@
   "repeat_of": "Repeat of {{name}}",
   "repeat_order": "Repeat order",
   "repeat_order_description": "Creates a new draft from <strong>{{name}}</strong>. You can change its items before saving.",
+  "repeat_order_load_failed": "Could not load the order to repeat. Please try again.",
   "repeat_order_failed": "Could not repeat the order. Nothing was created.",
   "item": "Item",
   "quantity": "Quantity",

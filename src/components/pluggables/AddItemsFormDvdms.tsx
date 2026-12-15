@@ -34,7 +34,6 @@ type AddItemsFormProps = {
 };
 
 type Props = AddItemsFormProps & {
-  /** Injected by the core override registry — the component being replaced. */
   __base: ComponentType<AddItemsFormProps>;
 };
 
@@ -136,7 +135,7 @@ const RepeatItemsEditor: FC<EditorProps> = ({
     );
 
   return (
-    <div className="care-dvdms-container space-y-4">
+    <div className="care-dvdms-container min-w-0 space-y-4">
       {items.length > 0 && (
         <Table>
           <TableHeader>
@@ -206,6 +205,7 @@ const RepeatItemsEditor: FC<EditorProps> = ({
               placeholder={t("add_from_item_list")}
               className="text-primary-800 border-primary-600"
               hideClearButton
+              disabled={isPending}
               onChange={addItem}
             />
           }
@@ -217,6 +217,7 @@ const RepeatItemsEditor: FC<EditorProps> = ({
             placeholder={t("add_item")}
             className="text-secondary-800 border-secondary-600 w-64! h-11 text-md"
             hideClearButton
+            disabled={isPending}
             onChange={addItem}
           />
           <div className="flex justify-end gap-2 border-t pt-4">

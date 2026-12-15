@@ -15,10 +15,6 @@ import { dvdmsRecordPath } from "@/lib/paths";
 import { isOutwardWithDvdms, RecordOrder } from "@/types/recordOrder";
 import { Button } from "@/components/ui/button";
 // import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
-import {
-  ShortcutProvider,
-  useShortcutSubContext,
-} from "@/context/ShortcutContext";
 import useDvdmsOrder from "@/hooks/useDvdmsOrder";
 import { getRecordOrderName } from "@/utils/pluginConfig";
 
@@ -112,19 +108,15 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
       >
         <Base {...props} />
       </div>
-      {/* The bar brings its own shortcut context: it renders inside core's
-          tree, which carries no plugin ShortcutProvider. */}
       {showBar && (
-        <ShortcutProvider>
-          <DvdmsFooterBar
-            facilityId={facilityId}
-            locationId={locationId}
-            requestOrderId={requestOrderId}
-            instituteId={institute?.id}
-            recordOrder={recordOrder}
-            recordOrdersLoaded={recordOrdersLoaded}
-          />
-        </ShortcutProvider>
+        <DvdmsFooterBar
+          facilityId={facilityId}
+          locationId={locationId}
+          requestOrderId={requestOrderId}
+          instituteId={institute?.id}
+          recordOrder={recordOrder}
+          recordOrdersLoaded={recordOrdersLoaded}
+        />
       )}
     </>
   );
@@ -141,7 +133,6 @@ const DvdmsFooterBar: FC<BarProps> = ({
   const { t } = useTranslation(I18N_NAMESPACE);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  useShortcutSubContext("facility:inventory");
 
   // Polled until submitted: core's invalidation after approval has not proved
   // reliable across the plugin boundary.

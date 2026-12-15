@@ -2,21 +2,20 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { apis } from "@/apis";
-import { LIST_FETCH_LIMIT } from "@/lib/constants";
-import { listAll, toQuantity } from "@/lib/utils";
+import { listAllBatched } from "@/lib/listAllBatched";
+import { toQuantity } from "@/lib/utils";
 import {
   SupplyDeliveryListItem,
   VOID_SUPPLY_DELIVERY_STATUSES,
 } from "@/types/supplyDelivery";
 
 const listAllSupplyDeliveries = (orderId: string) =>
-  listAll((offset) =>
-    apis.supplyDeliveries.list({
-      order: orderId,
-      limit: LIST_FETCH_LIMIT,
-      offset,
-    }),
-  );
+  listAllBatched({
+    url: apis.supplyDeliveries.path,
+    params: { order: orderId, ordering: "-created_date" },
+    fetchFirstPage: apis.supplyDeliveries.list,
+    getKey: (delivery) => delivery.id,
+  });
 
 export type SummaryRow = {
   key: string;
@@ -64,13 +63,12 @@ export default function useOrderSummary(
   } = useQuery({
     queryKey: ["supplyRequests", requestOrderId, "order-summary"],
     queryFn: () =>
-      listAll((offset) =>
-        apis.supplyRequests.list({
-          order: requestOrderId,
-          limit: LIST_FETCH_LIMIT,
-          offset,
-        }),
-      ),
+      listAllBatched({
+        url: apis.supplyRequests.path,
+        params: { order: requestOrderId, ordering: "-created_date" },
+        fetchFirstPage: apis.supplyRequests.list,
+        getKey: (item) => item.id,
+      }),
     enabled,
   });
 

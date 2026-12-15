@@ -2,6 +2,7 @@ export const I18N_NAMESPACE = "care_dvdms";
 export const PLUGIN_SLUG = "care_dvdms_fe";
 
 export const LIST_FETCH_LIMIT = 20;
+export const LIST_ALL_PAGE_SIZE = 100;
 
 export const MAX_REQUESTS_PER_BATCH = 20;
 

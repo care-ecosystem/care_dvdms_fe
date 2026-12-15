@@ -23,6 +23,9 @@ both say `care_dvdms` and both are wrong for that purpose.
   regex only (the condition sees the path, not the query string); the component decides whether
   the order is a DVDMS one. Must be **appended** to the deployment's
   `REACT_MFE_REGISTERED_COMPONENTS`, never assigned over it.
+- `overrides`: `PrintRequestOrder` → `PrintRequestOrderDvdms`, priority 10, route regex only. Prints
+  the DVDMS version for a DVDMS order with a submitted record order, otherwise renders core's print.
+  Same rule: `PrintRequestOrder` must be appended to `REACT_MFE_REGISTERED_COMPONENTS`.
 - `navItems`: DVDMS
 - `routes` from `src/routes.tsx`
 

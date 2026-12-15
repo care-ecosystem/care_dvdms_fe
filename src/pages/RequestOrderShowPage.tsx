@@ -92,6 +92,7 @@ import {
   DvdmsLookupGroup,
   DvdmsLookupSubgroup,
 } from "@/types/dvdmsLookup";
+import useDvdmsPermissions from "@/hooks/useDvdmsPermissions";
 import useRecordInwardDeliveries from "@/hooks/useRecordInwardDeliveries";
 
 type RequestOrderShowPageProps = {
@@ -195,6 +196,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
+  const { canManage } = useDvdmsPermissions(facilityId);
 
   const recordBasePath = dvdmsRecordPath(
     facilityId,
@@ -1112,6 +1114,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                   facilityId,
                   locationId,
                   requestOrderId,
+                  "summary",
                 ),
               )
             }
@@ -1132,7 +1135,11 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                         toast.error(t("eaushadhi_status_sync_failed")),
                     })
               }
-              disabled={fetchInwardsMutation.isPending || isRefreshingInwards}
+              disabled={
+                !canManage ||
+                fetchInwardsMutation.isPending ||
+                isRefreshingInwards
+              }
             >
               <RefreshCw
                 className={cn(
@@ -1182,7 +1189,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
             <Button
               type="button"
               onClick={() => retryRecordOrderMutation.mutate()}
-              disabled={retryRecordOrderMutation.isPending}
+              disabled={!canManage || retryRecordOrderMutation.isPending}
             >
               {retryRecordOrderMutation.isPending && (
                 <Loader2Icon className="size-4 animate-spin" />
@@ -1999,6 +2006,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                           className="w-full sm:w-auto"
                           onClick={() => approveRecordOrderMutation.mutate()}
                           disabled={
+                            !canManage ||
                             !recordItemOrdersData ||
                             !recordItemOrdersData?.results?.length ||
                             approveRecordOrderMutation.isPending

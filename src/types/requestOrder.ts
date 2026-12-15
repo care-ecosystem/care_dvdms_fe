@@ -59,7 +59,7 @@ export const buildDvdmsRequestOrder = (
 });
 
 export type RequestOrderBadgeVariant =
-  "secondary" | "yellow" | "green" | "destructive" | "indigo";
+  "secondary" | "yellow" | "green" | "destructive" | "indigo" | "blue";
 
 export const REQUEST_ORDER_STATUS_VARIANTS: Record<
   string,
@@ -67,15 +67,15 @@ export const REQUEST_ORDER_STATUS_VARIANTS: Record<
 > = {
   draft: "secondary",
   pending: "yellow",
-  in_progress: "indigo",
-  approved: "indigo",
+  in_progress: "blue",
+  approved: "blue",
   completed: "green",
   rejected: "destructive",
   entered_in_error: "destructive",
   abandoned: "destructive",
   failed: "destructive",
   created: "yellow",
-  submitted: "indigo",
+  submitted: "blue",
 };
 
 export const REQUEST_ORDER_PRIORITY_VARIANTS: Record<

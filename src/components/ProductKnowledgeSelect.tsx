@@ -199,7 +199,7 @@ const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
       </div>
 
       <PopoverContent
-        className="p-0 shadow-lg border-0 min-w-[420px] sm:max-w-[80vw]"
+        className="p-0 shadow-lg border-0 w-168 max-w-[80vw] overflow-clip min-h-40"
         align="start"
         sideOffset={4}
       >
@@ -271,7 +271,7 @@ const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
                 autoFocus
               />
             </div>
-            <CommandList className="max-h-[300px]">
+            <CommandList className="max-h-63">
               <CommandEmpty>
                 {isLoading ? (
                   <div className="p-6 space-y-3">
@@ -313,12 +313,12 @@ const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
                       onSelect={() =>
                         handleCategorySelect(category.slug, category.title)
                       }
-                      className="flex items-center justify-between p-3 cursor-pointer border-b border-gray-200"
+                      className="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-50 hover:text-gray-900 border-b border-gray-200"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <FolderOpen className="size-4 shrink-0 text-gray-500" />
                         <div className="min-w-0 flex-1">
-                          <div className="font-medium text-sm truncate">
+                          <div className="text-sm font-medium line-clamp-2">
                             {category.title}
                           </div>
                           {category.description && (
@@ -342,10 +342,10 @@ const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
                         setOpen(false);
                         resetNavigation();
                       }}
-                      className="flex items-center justify-between p-3 cursor-pointer border-b border-gray-200 last:border-b-0"
+                      className="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-50 hover:text-gray-900 border-b border-gray-200 last:border-b-0"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium text-sm break-all">
+                        <div className="text-sm font-medium break-all">
                           {productKnowledge.name}
                         </div>
                         {debouncedSearch && productKnowledge.category && (

@@ -297,7 +297,7 @@ export const RECORD_DELIVERY_STATUS_VARIANTS: Record<
   RequestOrderBadgeVariant
 > = {
   [RecordDeliveryStatus.pending]: "yellow",
-  [RecordDeliveryStatus.in_progress]: "indigo",
+  [RecordDeliveryStatus.in_progress]: "blue",
   [RecordDeliveryStatus.received]: "green",
   [RecordDeliveryStatus.acknowledged]: "green",
   [RecordDeliveryStatus.acknowledgement_failed]: "destructive",

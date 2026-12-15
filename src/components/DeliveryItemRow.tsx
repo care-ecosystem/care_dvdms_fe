@@ -16,7 +16,7 @@ import {
 } from "@/types/deliveryItemForm";
 import { DvdmsLookupUnit } from "@/types/dvdmsLookup";
 
-const QUANTITY_INPUT_CLASS = "h-9 w-full min-w-[3.5rem]";
+const QUANTITY_INPUT_CLASS = "h-9 w-20";
 
 type DeliveryItemRowProps = {
   form: UseFormReturn<DeliveryItemsFormValues>;
@@ -118,7 +118,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
   };
 
   return (
-    <TableRow className="divide-x divide-gray-200 hover:bg-gray-50/50">
+    <TableRow className="hover:bg-gray-50/50">
       {/* eAushadhi drug */}
       {isFirstInGroup && (
         <TableCell rowSpan={groupIndices.length} className="align-top p-2">
@@ -135,7 +135,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         </TableCell>
       )}
 
-      <TableCell className="align-top p-2 text-sm text-gray-900">
+      <TableCell className="align-top p-2">
         <div className="flex flex-col">
           <span>{row.eaushadhi_batch || "—"}</span>
           {unit && (
@@ -146,8 +146,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         </div>
       </TableCell>
 
-
-      <TableCell className="align-top p-2 text-sm text-gray-900">
+      <TableCell className="align-top p-2">
         {row.eaushadhi_expiry ? (
           formatDate(row.eaushadhi_expiry)
         ) : (
@@ -175,7 +174,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
           />
         )}
       </TableCell>
-
 
       {/* CARE product knowledge */}
       <TableCell className="align-top p-2">
@@ -210,22 +208,15 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
       </TableCell>
 
       {isFirstInGroup && (
-        <TableCell
-          rowSpan={groupIndices.length}
-          className="align-top p-2 text-sm text-gray-900 tabular-nums"
-        >
+        <TableCell rowSpan={groupIndices.length} className="align-top p-2">
           {requestedQuantity ?? "—"}
         </TableCell>
       )}
 
-      <TableCell className="align-top p-2 text-sm text-gray-900 tabular-nums">
-        {dispatched}
-      </TableCell>
+      <TableCell className="align-top p-2">{dispatched}</TableCell>
 
       {/* Physical received — good plus damaged, derived */}
-      <TableCell className="align-top p-2 text-sm text-gray-900 tabular-nums">
-        {physicalReceived}
-      </TableCell>
+      <TableCell className="align-top p-2">{physicalReceived}</TableCell>
 
       {/* Received (accepted into CARE stock) */}
       <TableCell className="align-top p-2">
@@ -282,16 +273,14 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
       </TableCell>
 
       {/* Shortage — damaged plus missing, derived */}
-      <TableCell className="align-top p-2 text-sm text-gray-900 tabular-nums">
-        {shortage}
-      </TableCell>
+      <TableCell className="align-top p-2">{shortage}</TableCell>
 
       {/* What is still owed on the order: requested less the good quantity */}
       {isFirstInGroup && (
         <TableCell
           rowSpan={groupIndices.length}
           className={cn(
-            "align-top p-2 text-sm text-gray-900 tabular-nums",
+            "align-top p-2",
             !!remainingToFulfill && "font-semibold text-red-700",
           )}
         >

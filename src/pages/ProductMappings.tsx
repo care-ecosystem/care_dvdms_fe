@@ -503,8 +503,8 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
 
   const isSaving = isCreating || isUpdating;
 
-  const goBackToDvdmsConfig = () => {
-    goBack(`/facility/${facilityId}/settings/general/dvdms`);
+  const goBackToSettings = () => {
+    goBack(`/facility/${facilityId}/settings/general`);
   };
 
   const handleDownloadAllMappings = async () => {
@@ -1113,7 +1113,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
           type="button"
           variant="outline"
           className="mb-4"
-          onClick={goBackToDvdmsConfig}
+          onClick={goBackToSettings}
         >
           <ArrowLeftIcon className="size-4" />
           {t("back")}

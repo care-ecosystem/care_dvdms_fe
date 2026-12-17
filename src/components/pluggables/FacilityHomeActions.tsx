@@ -1,11 +1,12 @@
-import { FC } from "react";
-import { useLocation } from "@tanstack/react-router";
+import { FC, lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsIcon } from "lucide-react";
 
 import { I18N_NAMESPACE } from "@/lib/constants";
-import { useNavigate } from "@/lib/navigation";
-import { cn } from "@/lib/utils";
+
+const DvdmsConfigureSheet = lazy(
+  () => import("@/components/DvdmsConfigureSheet"),
+);
 
 type Facility = {
   id: string;
@@ -19,29 +20,31 @@ type FacilityHomeActionsProps = {
 
 const FacilityHomeActions: FC<FacilityHomeActionsProps> = ({ facility }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
-  const navigate = useNavigate();
-  const path = useLocation({ select: (l) => l.pathname });
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
 
   if (!facility) {
     return null;
   }
 
-  const href = `/facility/${facility.id}/settings/general/dvdms`;
-  const isActive = path === href;
-
   return (
     <div className="care-dvdms-container">
       <button
         type="button"
-        onClick={() => navigate(href)}
-        className={cn(
-          "flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none hover:bg-gray-100 hover:text-gray-900 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-          isActive && "bg-white text-green-700 shadow",
-        )}
+        onClick={() => setIsConfigOpen(true)}
+        className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none hover:bg-gray-100 hover:text-gray-900 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
       >
         <SettingsIcon className="size-4 text-gray-500" />
         {t("configure_dvdms")}
       </button>
+      {isConfigOpen && (
+        <Suspense fallback={null}>
+          <DvdmsConfigureSheet
+            facilityId={facility.id}
+            open={isConfigOpen}
+            onOpenChange={setIsConfigOpen}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

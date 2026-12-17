@@ -1,4 +1,4 @@
-import { useNavigate, useGoBack } from "@/lib/navigation";
+import { useNavigate } from "@/lib/navigation";
 import {
   FC,
   SyntheticEvent,
@@ -80,13 +80,18 @@ const EMPTY_MAPPING: DvdmsSupplierMapping = {
   supplier_id: "",
 };
 
-type DvdmsConfigurePageProps = {
+type DvdmsConfigureSheetProps = {
   facilityId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
-const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
+const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
+  facilityId,
+  open,
+  onOpenChange,
+}) => {
   const { t } = useTranslation(I18N_NAMESPACE);
-  const goBack = useGoBack();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -264,6 +269,9 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
       return savedInstitute;
     },
     onSuccess: (savedInstitute) => {
+      // What is on screen is now saved: mark it clean so the sheet can be
+      // dismissed by an outside click again.
+      form.reset(form.getValues());
       setAreMappingsCleared(false);
       setAreIdsEdited(false);
       setRemovedStoreIds([]);
@@ -463,10 +471,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
     setIsWarningPending(false);
   };
 
-  const goBackToFacility = () => {
-    goBack(`/facility/${facilityId}/settings/general`);
-  };
-
   const [isMappingWarningOpen, setIsMappingWarningOpen] = useState(false);
 
   const save = () => {
@@ -477,7 +481,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
         eaushadhi_user_ref_id: values.eaushadhi_user_ref_id,
         eaushadhi_institute_name: values.eaushadhi_institute_name,
       },
-      showMappings ? { onSuccess: goBackToFacility } : undefined,
+      showMappings ? { onSuccess: () => onOpenChange(false) } : undefined,
     );
   };
 
@@ -501,16 +505,11 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
   const onSubmit = (e: SyntheticEvent) =>
     isWarningPending ? e.preventDefault() : submitForm(e);
 
-  const onOpenChange = (next: boolean) => {
-    if (!next) {
-      goBackToFacility();
-    }
-  };
-
   return (
-    <Sheet open onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         size="lg"
+        dismissible={!isDirty}
         className="overflow-hidden"
         containerClassName="px-4 space-y-8"
       >
@@ -968,4 +967,4 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
   );
 };
 
-export default DvdmsConfigurePage;
+export default DvdmsConfigureSheet;

@@ -225,6 +225,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
   const [isSavingAll, setIsSavingAll] = useState(false);
+  const isSavingAllRef = useRef(false);
   // True from Save click until the post-save refetch has landed and the saved rows are dropped from the
   // form, so the read-only table and the editable form never render together.
   const [isSettling, setIsSettling] = useState(false);
@@ -1331,6 +1332,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
 
   // Saved rows first, then rows not yet saved, from the one Save button.
   const onSaveAll = async () => {
+    if (isSavingAllRef.current) return;
+    isSavingAllRef.current = true;
     // Not gated on formState.isDirty: it is a render-subscribed proxy, so it reads false here. Unchanged rows are skipped by the mutation.
     deferInvalidateRef.current = true;
     editChangedRef.current = false;
@@ -1353,6 +1356,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       dropSavedRows();
       if (editAppliedRef.current) clearEditState();
       editAppliedRef.current = false;
+      isSavingAllRef.current = false;
       setIsSavingAll(false);
       setIsSettling(false);
     }
@@ -1773,7 +1777,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                             : []),
                         ],
                         onSaveAll,
-                        saveEditMutation.isPending || isProcessing,
+                        saveEditMutation.isPending ||
+                          isProcessing ||
+                          isSavingAll,
                       )
                     ) : (
                       <Table columnBorders>

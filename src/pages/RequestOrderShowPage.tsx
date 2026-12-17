@@ -33,9 +33,8 @@ import {
 } from "@/lib/paths";
 import { chunk, cn, parseLookupId } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import IssueChangedDialog, {
-  IssueChangedStage,
-} from "@/components/IssueChangedDialog";
+import IssueChangedDialog from "@/components/IssueChangedDialog";
+import useIssueChangedStage from "@/hooks/useIssueChangedStage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -71,12 +70,12 @@ import {
 } from "@/context/ShortcutContext";
 import { REQUEST_ORDER_STATUS_VARIANTS } from "@/types/requestOrder";
 import {
+  DvdmsErrorCode,
   DvdmsIndentStatus,
   RecordOrder,
+  RecordDeliveryStatus,
   RecordOrderOutward,
-  DvdmsErrorCode,
   dvdmsErrorKey,
-  isRecordDeliveryReceived,
   toDvdmsIndentStatusKey,
 } from "@/types/recordOrder";
 import { SupplyRequest } from "@/types/supplyRequest";
@@ -387,7 +386,15 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     inwardRecords: dvdmsIssues,
     deliveriesByInwardId,
     isLoading: isInwardsLoading,
+    isInwardFetching,
   } = useRecordInwardDeliveries(institute?.id, outward?.id);
+  const issueChangedRecord = dvdmsIssues.find(
+    (issue) => issue.meta?.error?.code === DvdmsErrorCode.issueChanged,
+  );
+  const issueChanged = useIssueChangedStage(
+    issueChangedRecord?.meta?.error,
+    !isInwardFetching,
+  );
 
   const deliveryOrderIds = [
     ...new Set(
@@ -409,8 +416,8 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
       const deliveries = deliveriesByInwardId.get(issue.id) ?? [];
       return (
         deliveries.length > 0 &&
-        deliveries.every((delivery) =>
-          isRecordDeliveryReceived(delivery.status),
+        deliveries.every(
+          (delivery) => delivery.status === RecordDeliveryStatus.acknowledged,
         )
       );
     });
@@ -917,9 +924,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     },
   });
 
-  const [issueChangedStage, setIssueChangedStage] =
-    useState<IssueChangedStage | null>(null);
-
   const fetchInwardsMutation = useMutation({
     mutationFn: () => {
       if (!institute?.id || !recordOrder?.id) {
@@ -1107,15 +1111,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                 isAwaitingFirstIssue
                   ? refreshInwards()
                   : fetchInwardsMutation.mutate(undefined, {
-                      onSuccess: (result) =>
-                        result.issue_changed
-                          ? setIssueChangedStage("before_completion")
-                          : toast.success(t("eaushadhi_status_synced")),
-                      onError: (error) =>
-                        (error as { data?: { code?: string } }).data?.code ===
-                        DvdmsErrorCode.issueChangedAfterCompletion
-                          ? setIssueChangedStage("after_completion")
-                          : toast.error(t("eaushadhi_status_sync_failed")),
+                      onSuccess: () =>
+                        toast.success(t("eaushadhi_status_synced")),
+                      onError: () =>
+                        toast.error(t("eaushadhi_status_sync_failed")),
                     })
               }
               disabled={
@@ -1143,9 +1142,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
               {completeRecordOrderMutation.isPending && (
                 <Loader2Icon className="size-4 animate-spin" />
               )}
-              {completeRecordOrderMutation.isPending
-                ? t("saving")
-                : t("mark_as_completed")}
+              {t("mark_as_completed")}
               <ShortcutBadge actionId="mark-as" />
             </Button>
           )}
@@ -1600,8 +1597,8 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         />
       </div>
       <IssueChangedDialog
-        stage={issueChangedStage}
-        onClose={() => setIssueChangedStage(null)}
+        stage={issueChanged.stage}
+        onClose={issueChanged.dismiss}
       />
     </div>
   );

@@ -108,11 +108,6 @@ export const isOutwardWithDvdms = (status?: string | null) =>
   status === RecordOrderOutwardStatus.created ||
   status === RecordOrderOutwardStatus.submitted;
 
-/** `issue_changed` is true when DVDMS had changed an already stored issue and its items were replaced. */
-export interface FetchInwardsResponse extends RecordOrderOutward {
-  issue_changed: boolean;
-}
-
 export interface RecordOrderOutward {
   id: string;
   record_order_id: string;
@@ -143,10 +138,11 @@ export enum DvdmsErrorCode {
   rejected = "DVDMS_REJECTED",
   /** The failure was on our side. */
   internal = "INTERNAL_ERROR",
-  /** DVDMS changed an issue whose delivery items were entered; they were cleared. */
+  /** DVDMS changed an issue; the entries for the changed items were cleared. Stays until they are entered again. */
   issueChanged = "ISSUE_CHANGED",
+  /** DVDMS accepted the acknowledgement but CARE could not add the stock; completing again retries only that. */
+  careCompletionFailed = "CARE_COMPLETION_FAILED",
   /** DVDMS changed an issue whose stock was already added; nothing was changed. */
-  issueChangedAfterCompletion = "ISSUE_CHANGED_AFTER_COMPLETION",
 }
 
 export const DVDMS_ERROR_KEYS: Record<string, string> = {
@@ -170,6 +166,9 @@ export const DVDMS_ERROR_KEYS: Record<string, string> = {
   acknowledge_issue_INTERNAL_ERROR:
     "dvdms_error_acknowledge_issue_internal_error",
   INTERNAL_ERROR: "dvdms_error_internal_error",
+  CARE_COMPLETION_FAILED: "dvdms_error_care_completion_failed",
+  ACKNOWLEDGEMENT_IN_PROGRESS: "dvdms_error_acknowledgement_in_progress",
+  DELIVERY_NOT_EDITABLE: "dvdms_error_delivery_not_editable",
 };
 
 /**
@@ -318,8 +317,7 @@ export const isRecordDeliveryReceived = (
   status?: RecordDeliveryStatus,
 ): boolean =>
   status === RecordDeliveryStatus.received ||
-  status === RecordDeliveryStatus.acknowledged ||
-  status === RecordDeliveryStatus.acknowledgement_failed;
+  status === RecordDeliveryStatus.acknowledged;
 
 export interface RecordDeliveryPayload {
   delivery_order: string;
@@ -363,8 +361,8 @@ export interface RecordDelivery {
 
 export enum RecordDeliveryItemStatus {
   draft = "draft",
-  active = "ACTIVE",
-  reversed = "REVERSED",
+  active = "active",
+  reversed = "reversed",
 }
 
 export const RECORD_DELIVERY_ITEM_STATUS_VARIANTS: Record<
@@ -462,19 +460,3 @@ export interface RecordDeliveryItem {
 export interface RecordDeliveryDetail extends RecordDelivery {
   items: RecordDeliveryItem[];
 }
-
-export interface RecordDeliveryItemPayload {
-  inward_record_item: string;
-  supply_delivery: string;
-  quantity_dispatched: number;
-  quantity_accepted: number;
-  quantity_damaged: number;
-  quantity_short: number;
-}
-
-export type RecordDeliveryItemUpdatePayload = Partial<{
-  quantity_accepted: number;
-  quantity_damaged: number;
-  quantity_short: number;
-  status: string;
-}>;

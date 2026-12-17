@@ -14,7 +14,6 @@ import { LocationRead } from "@/types/location";
 import {
   DeliveryOrderCreatePayload,
   DeliveryOrderRetrieve,
-  DeliveryOrderUpdatePayload,
 } from "@/types/deliveryOrder";
 import { ProductKnowledge, ResourceCategory } from "@/types/productKnowledge";
 import {
@@ -45,9 +44,6 @@ import {
 import {
   RecordDelivery,
   RecordDeliveryDetail,
-  RecordDeliveryItem,
-  RecordDeliveryItemPayload,
-  RecordDeliveryItemUpdatePayload,
   RecordDeliveryPayload,
   RecordDeliveryUpdatePayload,
   RecordInward,
@@ -56,7 +52,6 @@ import {
   RecordOrderOutward,
   RecordOrderPayload,
   RecordOrderUpdatePayload,
-  FetchInwardsResponse,
 } from "@/types/recordOrder";
 import {
   RecordItemOrder,
@@ -69,13 +64,7 @@ import {
   RecordOrderProductMapping,
 } from "@/types/productMapping";
 import { RequestOrder, RequestOrderCreatePayload } from "@/types/requestOrder";
-import {
-  SUPPLY_DELIVERY_ITEM_TYPE,
-  SupplyDeliveryCreatePayload,
-  SupplyDeliveryListItem,
-  SupplyDeliveryRetrieve,
-  SupplyDeliveryUpsertPayload,
-} from "@/types/supplyDelivery";
+import { SupplyDeliveryListItem } from "@/types/supplyDelivery";
 import { SupplyRequest } from "@/types/supplyRequest";
 import { TagConfig } from "@/types/tagConfig";
 import {
@@ -195,21 +184,8 @@ export const apis = {
         HttpMethod.GET,
         { ordering: "-created_date", ...params },
       ),
-    create: (payload: SupplyDeliveryCreatePayload) =>
-      request<SupplyDeliveryRetrieve>(
-        apis.supplyDeliveries.path,
-        HttpMethod.POST,
-        { supplied_item_type: SUPPLY_DELIVERY_ITEM_TYPE, ...payload },
-      ),
     detailPath: (supplyDeliveryId: string) =>
       `${apis.supplyDeliveries.path}${supplyDeliveryId}/`,
-    upsertPath: "/api/v1/supply_delivery/upsert/",
-    upsert: (datapoints: SupplyDeliveryUpsertPayload[]) =>
-      request<SupplyDeliveryRetrieve[]>(
-        apis.supplyDeliveries.upsertPath,
-        HttpMethod.POST,
-        { datapoints },
-      ),
   },
   recordOrders: {
     list: (
@@ -313,7 +289,7 @@ export const apis = {
         params,
       ),
     fetchInwards: (instituteId: string, recordOrderId: string) =>
-      request<FetchInwardsResponse>(
+      request<RecordOrderOutward>(
         `/api/care_dvdms/institute/${instituteId}/record_order/${recordOrderId}/outward/fetch-inwards/`,
         HttpMethod.POST,
       ),
@@ -353,22 +329,6 @@ export const apis = {
         apis.recordInwards.deliveriesPath(instituteId, recordInwardId),
         HttpMethod.POST,
         { ...payload },
-      ),
-    listDeliveries: (
-      instituteId: string,
-      recordInwardId: string,
-      params: {
-        delivery_order?: string;
-        facility_id?: string;
-        limit?: number;
-        offset?: number;
-        ordering?: string;
-      } = {},
-    ) =>
-      request<PaginatedResponse<RecordDelivery>>(
-        apis.recordInwards.deliveriesPath(instituteId, recordInwardId),
-        HttpMethod.GET,
-        params,
       ),
     deliveryPath: (
       instituteId: string,
@@ -410,21 +370,6 @@ export const apis = {
       recordDeliveryId: string,
     ) =>
       `/api/care_dvdms/institute/${instituteId}/record_inwards/${recordInwardId}/delivery/${recordDeliveryId}/items/`,
-    createDeliveryItem: (
-      instituteId: string,
-      recordInwardId: string,
-      recordDeliveryId: string,
-      payload: RecordDeliveryItemPayload,
-    ) =>
-      request<RecordDeliveryItem>(
-        apis.recordInwards.deliveryItemsPath(
-          instituteId,
-          recordInwardId,
-          recordDeliveryId,
-        ),
-        HttpMethod.POST,
-        { ...payload },
-      ),
     deliveryItemPath: (
       instituteId: string,
       recordInwardId: string,
@@ -432,41 +377,6 @@ export const apis = {
       recordDeliveryItemId: string,
     ) =>
       `/api/care_dvdms/institute/${instituteId}/record_inwards/${recordInwardId}/delivery/${recordDeliveryId}/items/${recordDeliveryItemId}/`,
-    updateDeliveryItem: (
-      instituteId: string,
-      recordInwardId: string,
-      recordDeliveryId: string,
-      recordDeliveryItemId: string,
-      payload: RecordDeliveryItemUpdatePayload,
-    ) =>
-      request<RecordDeliveryItem>(
-        apis.recordInwards.deliveryItemPath(
-          instituteId,
-          recordInwardId,
-          recordDeliveryId,
-          recordDeliveryItemId,
-        ),
-        HttpMethod.PATCH,
-        { ...payload },
-      ),
-    retryDeliveryAcknowledgement: (
-      instituteId: string,
-      recordInwardId: string,
-      recordDeliveryId: string,
-    ) =>
-      request<void>(
-        `/api/care_dvdms/institute/${instituteId}/record_inwards/${recordInwardId}/delivery/${recordDeliveryId}/retry-acknowledgement/`,
-        HttpMethod.POST,
-      ),
-    validateDeliveryIssue: (
-      instituteId: string,
-      recordInwardId: string,
-      recordDeliveryId: string,
-    ) =>
-      request<void>(
-        `/api/care_dvdms/institute/${instituteId}/record_inwards/${recordInwardId}/delivery/${recordDeliveryId}/validate-issue/`,
-        HttpMethod.POST,
-      ),
   },
   recordOrderProductMappings: {
     path: (instituteId: string, recordOrderId: string) =>
@@ -791,22 +701,10 @@ export const apis = {
   deliveryOrders: {
     listPath: (facilityId: string) =>
       `/api/v1/facility/${facilityId}/order/delivery/`,
-    path: (facilityId: string, deliveryOrderId: string) =>
-      `/api/v1/facility/${facilityId}/order/delivery/${deliveryOrderId}/`,
     create: (facilityId: string, payload: DeliveryOrderCreatePayload) =>
       request<DeliveryOrderRetrieve>(
         apis.deliveryOrders.listPath(facilityId),
         HttpMethod.POST,
-        { ...payload },
-      ),
-    update: (
-      facilityId: string,
-      deliveryOrderId: string,
-      payload: DeliveryOrderUpdatePayload,
-    ) =>
-      request<DeliveryOrderRetrieve>(
-        apis.deliveryOrders.path(facilityId, deliveryOrderId),
-        HttpMethod.PATCH,
         { ...payload },
       ),
   },

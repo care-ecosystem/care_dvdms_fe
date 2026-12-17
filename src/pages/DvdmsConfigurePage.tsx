@@ -891,11 +891,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                 disabled={isSaving || isWarningPending}
               >
                 {isSaving && <Loader2Icon className="size-4 animate-spin" />}
-                {isSaving
-                  ? t("saving")
-                  : showMappings
-                    ? t("save_and_close")
-                    : t("save")}
+                {showMappings ? t("save_and_close") : t("save")}
               </Button>
             </SheetFooter>
           </form>

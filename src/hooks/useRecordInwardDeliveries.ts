@@ -23,7 +23,12 @@ export default function useRecordInwardDeliveries(
   outwardId: string | undefined,
   { inwardRecordId }: UseRecordInwardDeliveriesOptions = {},
 ) {
-  const { data: inwardRecords = [], isLoading: isInwardLoading } = useQuery({
+  const {
+    data: inwardRecords = [],
+    isLoading: isInwardLoading,
+    isFetching: isInwardFetching,
+    isFetchedAfterMount: isInwardsFetchedAfterMount,
+  } = useQuery({
     queryKey: ["dvdms_record_inwards", instituteId, outwardId],
     queryFn: () => listAllRecordInwards(instituteId!, outwardId!),
     enabled: !!instituteId && !!outwardId,
@@ -31,7 +36,11 @@ export default function useRecordInwardDeliveries(
 
   const inwardRecordIds = inwardRecords.map((record) => record.id);
 
-  const { data: deliveryResults, isLoading: isDeliveriesLoading } = useQuery({
+  const {
+    data: deliveryResults,
+    isLoading: isDeliveriesLoading,
+    isFetchedAfterMount: isDeliveriesFetchedAfterMount,
+  } = useQuery({
     queryKey: ["dvdms_record_deliveries", instituteId, inwardRecordIds],
     queryFn: async () => {
       const response = await apis.batchRequests.createChunked({
@@ -63,6 +72,11 @@ export default function useRecordInwardDeliveries(
     isLoading:
       isInwardLoading || (inwardRecords.length > 0 && isDeliveriesLoading),
     isInwardLoading,
+    isInwardFetching,
+    // Both lists have fetched since this mount (not cached data).
+    isFetchedAfterMount:
+      isInwardsFetchedAfterMount &&
+      (inwardRecords.length === 0 || isDeliveriesFetchedAfterMount),
     inwardRecord,
     inwardRecords,
     deliveries: inwardRecord

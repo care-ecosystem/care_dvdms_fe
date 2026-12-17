@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { I18N_NAMESPACE } from "@/lib/constants";
 
-/** Whether DVDMS changed the issue before or after the delivery was marked as completed. */
-export type IssueChangedStage = "before_completion" | "after_completion";
+/** When DVDMS changed the issue: always before the delivery is marked as completed. */
+export type IssueChangedStage = "before_completion";
 
 const STAGE_MESSAGES: Record<
   IssueChangedStage,
@@ -23,16 +23,8 @@ const STAGE_MESSAGES: Record<
     description: "dvdms_issue_changed_before_completion_description",
     points: [
       "dvdms_issue_changed_before_completion_discarded",
-      "dvdms_issue_changed_before_completion_no_stock",
       "dvdms_issue_changed_before_completion_reenter",
-    ],
-  },
-  after_completion: {
-    description: "dvdms_issue_changed_after_completion_description",
-    points: [
-      "dvdms_issue_changed_after_completion_nothing_changed",
-      "dvdms_issue_changed_after_completion_ack_may_fail",
-      "dvdms_issue_changed_after_completion_contact_support",
+      "dvdms_issue_changed_before_completion_no_stock",
     ],
   },
 };

@@ -2,7 +2,7 @@ import { useNavigate } from "@/lib/navigation";
 import { FC, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, SearchIcon } from "lucide-react";
+import { Loader2Icon, PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { apis } from "@/apis";
@@ -393,8 +393,12 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
             onClick={() => createOrder()}
             disabled={isCreatingOrder}
           >
-            <PlusIcon className="size-4" />
-            {isCreatingOrder ? t("creating") : t("create_order")}
+            {isCreatingOrder ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <PlusIcon className="size-4" />
+            )}
+            {t("create_order")}
             <ShortcutBadge actionId="create-order" />
           </Button>
         </div>

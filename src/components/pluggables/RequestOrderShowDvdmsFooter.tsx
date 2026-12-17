@@ -2,7 +2,7 @@ import { useNavigate } from "@/lib/navigation";
 import { ComponentType, FC, MouseEvent, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BadgeCheck, Send } from "lucide-react";
+import { ArrowRight, BadgeCheck, Loader2Icon, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { apis } from "@/apis";
@@ -324,16 +324,14 @@ const DvdmsFooterBar: FC<BarProps> = ({
               onClick={handleClick}
               disabled={!canSend}
             >
-              {recordOrder ? (
+              {isCreating ? (
+                <Loader2Icon className="mr-2 size-4 animate-spin" />
+              ) : recordOrder ? (
                 <ArrowRight className="mr-2 size-4" />
               ) : (
                 <Send className="mr-2 size-4" />
               )}
-              {recordOrder
-                ? t("view_in_dvdms")
-                : isCreating
-                  ? t("creating")
-                  : t("send_order_to_dvdms")}
+              {recordOrder ? t("view_in_dvdms") : t("send_order_to_dvdms")}
               {/* <ShortcutBadge
                 actionId="link-order-eaushadhi"
                 variant="primary"

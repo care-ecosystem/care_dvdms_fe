@@ -268,25 +268,26 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
 
       return savedInstitute;
     },
-    onSuccess: (savedInstitute) => {
+    onSuccess: async (savedInstitute) => {
+      toast.success(t("dvdms_institute_save_success"));
+      queryClient.setQueryData(["dvdms_institute", facilityId], savedInstitute);
+      // Stores are looked up with the institute's IDs, so cached ones are stale.
+      queryClient.invalidateQueries({ queryKey: ["dvdms_lookup_stores"] });
+      await Promise.all([
+        queryClient.resetQueries({
+          queryKey: ["dvdms_store_mappings", facilityId, savedInstitute.id],
+        }),
+        queryClient.resetQueries({
+          queryKey: ["dvdms_supplier_mappings", savedInstitute.id],
+        }),
+      ]);
       // What is on screen is now saved: mark it clean so the sheet can be
-      // dismissed by an outside click again.
+      // dismissed by an outside click again, and so the effects above refill
+      // it from the fresh data.
       form.reset(form.getValues());
       setAreMappingsCleared(false);
       setAreIdsEdited(false);
       setRemovedStoreIds([]);
-      // Stores are looked up with the institute's IDs, so cached ones are stale.
-      queryClient.invalidateQueries({ queryKey: ["dvdms_lookup_stores"] });
-      toast.success(t("dvdms_institute_save_success"));
-      queryClient.invalidateQueries({
-        queryKey: ["dvdms_institute", facilityId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["dvdms_store_mappings", facilityId, savedInstitute.id],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["dvdms_supplier_mappings", savedInstitute.id],
-      });
     },
   });
 

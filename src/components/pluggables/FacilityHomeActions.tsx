@@ -37,13 +37,20 @@ const FacilityHomeActions: FC<FacilityHomeActionsProps> = ({ facility }) => {
         {t("configure_dvdms")}
       </button>
       {isConfigOpen && (
-        <Suspense fallback={null}>
-          <DvdmsConfigureSheet
-            facilityId={facility.id}
-            open={isConfigOpen}
-            onOpenChange={setIsConfigOpen}
-          />
-        </Suspense>
+        <div
+          className="contents"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
+          }}
+        >
+          <Suspense fallback={null}>
+            <DvdmsConfigureSheet
+              facilityId={facility.id}
+              open={isConfigOpen}
+              onOpenChange={setIsConfigOpen}
+            />
+          </Suspense>
+        </div>
       )}
     </div>
   );

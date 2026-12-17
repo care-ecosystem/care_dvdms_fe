@@ -34,6 +34,15 @@ interface IssueChangedDialogProps {
   onClose: () => void;
 }
 
+/**
+ * Tells the user DVDMS changed the issue and what to do next, per stage.
+ *
+ * @param stage - Which step the change was detected at; `null` keeps the dialog closed.
+ * @param onClose - Called when the user dismisses the dialog.
+ *
+ * @example
+ * <IssueChangedDialog stage={issueChangedStage} onClose={() => setIssueChangedStage(null)} />
+ */
 const IssueChangedDialog: FC<IssueChangedDialogProps> = ({
   stage,
   onClose,

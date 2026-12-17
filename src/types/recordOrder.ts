@@ -169,6 +169,13 @@ export const DVDMS_ERROR_KEYS: Record<string, string> = {
   CARE_COMPLETION_FAILED: "dvdms_error_care_completion_failed",
   ACKNOWLEDGEMENT_IN_PROGRESS: "dvdms_error_acknowledgement_in_progress",
   DELIVERY_NOT_EDITABLE: "dvdms_error_delivery_not_editable",
+  ITEMS_NOT_ENTERED: "dvdms_error_items_not_entered",
+  DELIVERY_ALREADY_RECEIVED: "dvdms_error_delivery_already_received",
+  RECORD_ITEM_ALREADY_HAS_DELIVERY:
+    "dvdms_error_record_item_already_has_delivery",
+  INVALID_RECORD_DELIVERY_STATUS: "dvdms_error_invalid_record_delivery_status",
+  RECORD_ITEM_DELIVERY_NOT_DRAFT: "dvdms_error_record_item_delivery_not_draft",
+  OUTWARDS_RECORD_NOT_FOUND: "dvdms_error_outwards_record_not_found",
 };
 
 /**

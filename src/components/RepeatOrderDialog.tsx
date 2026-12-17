@@ -31,6 +31,17 @@ type Props = {
   onClose: () => void;
 };
 
+/**
+ * Confirms repeating an order: creates a new draft from it and opens that order for editing.
+ *
+ * @param order - The order to repeat.
+ * @param facilityId - Facility the order belongs to.
+ * @param locationId - Location the new order is created for.
+ * @param onClose - Called on cancel or after the order is created.
+ *
+ * @example
+ * <RepeatOrderDialog order={order} facilityId={f} locationId={l} onClose={() => setOrder(null)} />
+ */
 const RepeatOrderDialog: FC<Props> = ({
   order,
   facilityId,
@@ -169,6 +180,7 @@ const RepeatOrderDialog: FC<Props> = ({
   );
 };
 
+/** Labelled read-only value shown in the repeat dialog. */
 const Detail: FC<{ label: string; children: ReactNode }> = ({
   label,
   children,
@@ -181,6 +193,11 @@ const Detail: FC<{ label: string; children: ReactNode }> = ({
 
 type ByIdProps = Omit<Props, "order"> & { orderId: string };
 
+/**
+ * Like {@link RepeatOrderDialog}, but fetches the order by id first. Closes with an error toast if it cannot be loaded.
+ *
+ * @param orderId - Id of the order to repeat; other props are as for `RepeatOrderDialog`.
+ */
 export const RepeatOrderById: FC<ByIdProps> = ({ orderId, ...props }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
   const { data: order, isError } = useQuery({

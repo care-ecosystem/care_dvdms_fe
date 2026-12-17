@@ -43,6 +43,21 @@ type RecordOrderTableProps = {
   skeletonCount?: number;
 };
 
+/**
+ * Table of DVDMS record orders with a "Repeat order" menu on each row.
+ *
+ * @param facilityId - Facility the orders belong to.
+ * @param locationId - Location used for row links and repeating an order.
+ * @param orders - Record orders to list.
+ * @param isLoading - Shows a skeleton instead of rows.
+ * @param emptyMessage - Shown when there are no orders.
+ * @param showIndentNo - Adds the DVDMS indent number column.
+ * @param outwardByOrderId - Outward record per order id, for the status column.
+ * @param skeletonCount - Skeleton rows while loading; defaults to 5.
+ *
+ * @example
+ * <RecordOrderTable facilityId={f} locationId={l} orders={orders} isLoading={isLoading} emptyMessage={t("no_orders")} />
+ */
 const RecordOrderTable: FC<RecordOrderTableProps> = ({
   facilityId,
   locationId,

@@ -11,6 +11,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+/**
+ * Row-actions dropdown with a single "Repeat order" item.
+ *
+ * @param onRepeat - Called when the user picks "Repeat order".
+ *
+ * @example
+ * <RepeatOrderMenu onRepeat={() => setOrderToRepeat(order)} />
+ */
 const RepeatOrderMenu: FC<{ onRepeat: () => void }> = ({ onRepeat }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
   return (

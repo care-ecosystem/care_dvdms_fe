@@ -84,6 +84,15 @@ type EditorProps = {
   onCancel: () => void;
 };
 
+/**
+ * Editable list of the unsaved items from a repeated order.
+ *
+ * @param requestOrderId - Order the items are saved to.
+ * @param facilityId - Facility the order belongs to.
+ * @param initialItems - Items copied from the original order.
+ * @param onSaved - Called after the items are saved.
+ * @param onCancel - Called when the user abandons the edit.
+ */
 const RepeatItemsEditor: FC<EditorProps> = ({
   requestOrderId,
   facilityId,

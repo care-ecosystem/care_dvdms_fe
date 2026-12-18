@@ -256,7 +256,7 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                     {isUpdating && (
                       <Loader2Icon className="size-4 animate-spin" />
                     )}
-                    {isUpdating ? t("saving") : t("save")}
+                    {t("save")}
                     <ShortcutBadge actionId="enter-action" />
                   </Button>
                 </div>

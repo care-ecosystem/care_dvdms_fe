@@ -1,5 +1,5 @@
 import { useNavigate } from "@/lib/navigation";
-import { FC } from "react";
+import { FC, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Loader2Icon, Plus } from "lucide-react";
@@ -65,6 +65,13 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
   const { t } = useTranslation(I18N_NAMESPACE);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // The issue list may have been fetched before the prefill task wrote its
+  // warning; refetch on mount so the "Issue changed" popup matches this table.
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ["dvdms_record_inwards"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Creates the CARE delivery order and its DVDMS record delivery in one
   // transaction, with the record order's name and supplier, then opens the

@@ -12,20 +12,6 @@ export enum SupplyDeliveryCondition {
 
 export const SUPPLY_DELIVERY_ITEM_TYPE = "product";
 
-export interface SupplyDeliveryCreatePayload {
-  status: SupplyDeliveryStatus;
-  supplied_item_condition: SupplyDeliveryCondition;
-  supplied_item_quantity: string | number;
-  supplied_item: string;
-  supplied_item_pack_quantity: number;
-  supplied_item_pack_size: number;
-  total_purchase_price?: number;
-  supply_request?: string;
-  destination: string;
-  order: string;
-  extensions: Record<string, unknown>;
-}
-
 export interface SupplyDeliveryRetrieve {
   id: string;
   status: SupplyDeliveryStatus;
@@ -40,12 +26,6 @@ export interface SupplyDeliveryRetrieve {
   extensions?: Record<string, unknown>;
   created_date: string;
   modified_date: string;
-}
-
-export interface SupplyDeliveryUpsertPayload {
-  id: string;
-  status: SupplyDeliveryStatus;
-  supplied_item_condition: SupplyDeliveryCondition;
 }
 
 /**

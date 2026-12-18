@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apis } from "@/apis";
 import { HttpMethod, PaginatedResponse } from "@/apis/types";
-import { LIST_FETCH_LIMIT } from "@/lib/constants";
+import { LIST_ALL_PAGE_SIZE } from "@/lib/constants";
 import { listAllBatched } from "@/lib/listAllBatched";
 import { RecordDelivery, RecordInward } from "@/types/recordOrder";
 
@@ -23,7 +23,12 @@ export default function useRecordInwardDeliveries(
   outwardId: string | undefined,
   { inwardRecordId }: UseRecordInwardDeliveriesOptions = {},
 ) {
-  const { data: inwardRecords = [], isLoading: isInwardLoading } = useQuery({
+  const {
+    data: inwardRecords = [],
+    isLoading: isInwardLoading,
+    isFetching: isInwardFetching,
+    isFetchedAfterMount: isInwardsFetchedAfterMount,
+  } = useQuery({
     queryKey: ["dvdms_record_inwards", instituteId, outwardId],
     queryFn: () => listAllRecordInwards(instituteId!, outwardId!),
     enabled: !!instituteId && !!outwardId,
@@ -31,14 +36,18 @@ export default function useRecordInwardDeliveries(
 
   const inwardRecordIds = inwardRecords.map((record) => record.id);
 
-  const { data: deliveryResults, isLoading: isDeliveriesLoading } = useQuery({
+  const {
+    data: deliveryResults,
+    isLoading: isDeliveriesLoading,
+    isFetchedAfterMount: isDeliveriesFetchedAfterMount,
+  } = useQuery({
     queryKey: ["dvdms_record_deliveries", instituteId, inwardRecordIds],
     queryFn: async () => {
       const response = await apis.batchRequests.createChunked({
         requests: inwardRecords.map((record) => ({
           url: apis.recordInwards.deliveriesPath(instituteId!, record.id),
           method: HttpMethod.GET,
-          body: { limit: LIST_FETCH_LIMIT, ordering: "-created_date" },
+          body: { limit: LIST_ALL_PAGE_SIZE, ordering: "-created_date" },
           reference_id: record.id,
         })),
       });
@@ -63,6 +72,11 @@ export default function useRecordInwardDeliveries(
     isLoading:
       isInwardLoading || (inwardRecords.length > 0 && isDeliveriesLoading),
     isInwardLoading,
+    isInwardFetching,
+    // Both lists have fetched since this mount (not cached data).
+    isFetchedAfterMount:
+      isInwardsFetchedAfterMount &&
+      (inwardRecords.length === 0 || isDeliveriesFetchedAfterMount),
     inwardRecord,
     inwardRecords,
     deliveries: inwardRecord

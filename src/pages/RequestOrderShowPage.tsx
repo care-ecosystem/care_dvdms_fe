@@ -33,6 +33,8 @@ import {
 } from "@/lib/paths";
 import { chunk, cn, parseLookupId } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import IssueChangedDialog from "@/components/IssueChangedDialog";
+import useIssueChangedStage from "@/hooks/useIssueChangedStage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -68,11 +70,12 @@ import {
 } from "@/context/ShortcutContext";
 import { REQUEST_ORDER_STATUS_VARIANTS } from "@/types/requestOrder";
 import {
+  DvdmsErrorCode,
   DvdmsIndentStatus,
   RecordOrder,
+  RecordDeliveryStatus,
   RecordOrderOutward,
   dvdmsErrorKey,
-  isRecordDeliveryReceived,
   toDvdmsIndentStatusKey,
 } from "@/types/recordOrder";
 import { SupplyRequest } from "@/types/supplyRequest";
@@ -383,7 +386,15 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     inwardRecords: dvdmsIssues,
     deliveriesByInwardId,
     isLoading: isInwardsLoading,
+    isInwardFetching,
   } = useRecordInwardDeliveries(institute?.id, outward?.id);
+  const issueChangedRecord = dvdmsIssues.find(
+    (issue) => issue.meta?.error?.code === DvdmsErrorCode.issueChanged,
+  );
+  const issueChanged = useIssueChangedStage(
+    issueChangedRecord?.meta?.error,
+    !isInwardFetching,
+  );
 
   const deliveryOrderIds = [
     ...new Set(
@@ -405,8 +416,8 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
       const deliveries = deliveriesByInwardId.get(issue.id) ?? [];
       return (
         deliveries.length > 0 &&
-        deliveries.every((delivery) =>
-          isRecordDeliveryReceived(delivery.status),
+        deliveries.every(
+          (delivery) => delivery.status === RecordDeliveryStatus.acknowledged,
         )
       );
     });
@@ -933,6 +944,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         queryKey: ["dvdms_record_delivery_detail"],
       });
       queryClient.invalidateQueries({
+        queryKey: ["dvdms_record_inward_detail"],
+      });
+      queryClient.invalidateQueries({
         queryKey: ["dvdms_record_order_status", institute?.id, requestOrderId],
       });
     },
@@ -1128,9 +1142,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
               {completeRecordOrderMutation.isPending && (
                 <Loader2Icon className="size-4 animate-spin" />
               )}
-              {completeRecordOrderMutation.isPending
-                ? t("saving")
-                : t("mark_as_completed")}
+              {t("mark_as_completed")}
               <ShortcutBadge actionId="mark-as" />
             </Button>
           )}
@@ -1584,6 +1596,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
           onTabChange={setCurrentTab}
         />
       </div>
+      <IssueChangedDialog
+        stage={issueChanged.stage}
+        onClose={issueChanged.dismiss}
+      />
     </div>
   );
 };

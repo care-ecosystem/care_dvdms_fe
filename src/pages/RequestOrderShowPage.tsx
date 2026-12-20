@@ -158,7 +158,7 @@ const SUGGESTION_OPTION_PREFIX = "suggestion:";
 const lookupDrugToSelection = (drug: DvdmsLookupDrug): RecordItemOrderDrug => ({
   id: String(drug.hstnum_item_id),
   name: drug.hststr_item_name,
-  brand_id: String(drug.hstnum_itembrand_id ?? drug.hstnum_item_id),
+  brand_id: String(drug.hstnum_itembrand_id),
   group_id: String(drug.hstnum_group_id),
   sub_group_id: String(drug.hstnum_subgroup_id),
   unit_id: String(drug.gnum_inventory_unitid),
@@ -747,7 +747,8 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
           method: HttpMethod.POST,
           body: {
             supply_request: item.id,
-            drug_id: selectedDrugs[item.id]!.id,
+            // drug_id carries the DVDMS brand id (unique); item ids repeat across brands
+            drug_id: selectedDrugs[item.id]!.brand_id,
           },
           reference_id: `item-${item.id}`,
         }));
@@ -755,11 +756,16 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
       tableItems.forEach((item) => {
         const existingItem = existingItemBySupplyRequestId.get(item.id);
         const drug = selectedDrugs[item.id];
-        if (!existingItem || !drug || existingItem.drug?.id === drug.id) return;
+        if (
+          !existingItem ||
+          !drug ||
+          existingItem.drug?.brand_id === drug.brand_id
+        )
+          return;
         itemRequests.push({
           url: `${apis.item.path(instituteId, recordOrderId)}${existingItem.id}/`,
           method: HttpMethod.PATCH,
-          body: { drug_id: drug.id },
+          body: { drug_id: drug.brand_id },
           reference_id: `item-${item.id}`,
         });
       });
@@ -1412,8 +1418,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                             </TableHeader>
                             <TableBody>
                               {tableItems.map((item) => {
+                                // Brand id: the picker value and request key
                                 const selectedDrugId =
-                                  selectedDrugs[item.id]?.id ?? "";
+                                  selectedDrugs[item.id]?.brand_id ?? "";
                                 const readOnlyDrug =
                                   existingItemBySupplyRequestId.get(item.id)
                                     ?.drug ?? selectedDrugs[item.id];
@@ -1490,7 +1497,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   ? mappingSources.find(
                                       (source) =>
                                         source.mapping.eaushadhi_drug_details
-                                          .id === selectedDrugId,
+                                          .brand_id === selectedDrugId,
                                     )?.mapping
                                   : undefined;
                                 const appliedSuggestionOptionValue =
@@ -1617,7 +1624,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   ),
                                   ...catalogDrugOptions.map((drug) => ({
                                     label: drug.hststr_item_name,
-                                    value: String(drug.hstnum_item_id),
+                                    value: String(drug.hstnum_itembrand_id),
                                     group: t("dvdms_drugs"),
                                   })),
                                 ];
@@ -1711,7 +1718,8 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                   }
                                   const drug = catalogDrugOptions.find(
                                     (option) =>
-                                      String(option.hstnum_item_id) === value,
+                                      String(option.hstnum_itembrand_id) ===
+                                      value,
                                   );
                                   if (!drug) return;
                                   setSelectedDrugs((prev) => ({
@@ -1933,8 +1941,8 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                                             />
                                           </div>
                                           <div className="text-xs text-gray-500 mt-1">
-                                            {selectedDrugId
-                                              ? `${t("drug_id")}: ${selectedDrugId}`
+                                            {selectedDrugs[item.id]?.id
+                                              ? `${t("drug_id")}: ${selectedDrugs[item.id]?.id}`
                                               : " "}
                                           </div>
                                         </TableCell>

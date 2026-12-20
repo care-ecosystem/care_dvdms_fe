@@ -120,32 +120,32 @@ export function downloadCsv(filename: string, content: string): void {
 
 export function downloadProductMappingTemplate(): void {
   const headers = [
-    "DVDMS Drug ID",
+    "DVDMS Brand ID",
     "DVDMS Drug Name",
     "Product Knowledge Name",
     "Product Knowledge Slug",
   ];
   const sampleData = [
     [
-      "6.6.19",
+      "10106619",
       "Cefotaxime Injection IP 1gm 1x1Vial",
       "Cefotaxime 1gm Injection",
       "cefotaxime-1gm-injection",
     ],
     [
-      "D00045",
+      "10100045",
       "Ibuprofen Oral Suspension IP 100mg/5ml 1x60ml bottle",
       "Ibuprofen 100mg/5ml Suspension",
       "ibuprofen-suspension",
     ],
     [
-      "D00046",
+      "10100046",
       "Aceclofenac Tablet 100 mg 1x1",
       "Aceclofenac 100mg Tablet",
       "aceclofenac-100mg",
     ],
     [
-      "10000409",
+      "10100409",
       "Fentanyl 100 Mcg/2ml(100 Mcg/2Ml)",
       "Fentanyl 100mcg/2ml Injection",
       "fentanyl-100mcg2ml-inject",
@@ -176,7 +176,7 @@ function buildProductMappingReportCsv(
   statusLabels: Record<ProductMappingReportStatus, string>,
 ): string {
   const headers = [
-    "DVDMS Drug ID",
+    "DVDMS Brand ID",
     "DVDMS Drug Name",
     "Product Knowledge Name",
     "Product Knowledge Slug",
@@ -238,7 +238,7 @@ export function downloadAllProductMappings(
   mappings: ProductMappingExportRow[],
 ): void {
   const headers = [
-    "DVDMS Drug ID",
+    "DVDMS Brand ID",
     "DVDMS Drug Name",
     "Product Knowledge Name",
     "Product Knowledge Slug",

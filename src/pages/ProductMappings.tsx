@@ -440,12 +440,13 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
   };
 
   const handleDrugChange = (id: string) => {
-    const drug = drugs.find((d) => String(d.hstnum_item_id) === id);
+    const drug = drugs.find((d) => String(d.hstnum_itembrand_id) === id);
     if (!drug) return;
     setMappingForm((prev) => ({
       ...prev,
       dvdmsDrug: {
-        id: String(drug.hstnum_item_id),
+        // id carries the DVDMS brand id (unique), sent as eaushadhi_drug_id
+        id: String(drug.hstnum_itembrand_id),
         name: drug.hststr_item_name,
         group_id: String(drug.hstnum_group_id),
         sub_group_id: String(drug.hstnum_subgroup_id),
@@ -533,7 +534,8 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
 
       downloadAllProductMappings(
         allMappings.map((mapping) => ({
-          drugId: mapping.eaushadhi_drug_details.id,
+          // CSV drug column carries the brand id so it re-imports
+          drugId: mapping.eaushadhi_drug_details.brand_id,
           drugName: mapping.eaushadhi_drug_details.name,
           productKnowledgeName: mapping.product_knowledge?.name ?? "",
           productKnowledgeSlug: mapping.product_knowledge
@@ -591,7 +593,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
       category: mapping.product_knowledge?.category ?? null,
       productKnowledge: mapping.product_knowledge,
       dvdmsDrug: {
-        id: mapping.eaushadhi_drug_details.id,
+        id: mapping.eaushadhi_drug_details.brand_id,
         name: mapping.eaushadhi_drug_details.name,
         group_id: mapping.eaushadhi_drug_details.group_id,
         sub_group_id: mapping.eaushadhi_drug_details.sub_group_id,
@@ -1548,7 +1550,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                     </Label>
                     <Autocomplete
                       options={drugs.map((drug) => ({
-                        value: String(drug.hstnum_item_id),
+                        value: String(drug.hstnum_itembrand_id),
                         label: drug.hststr_item_name,
                       }))}
                       value={mappingForm.dvdmsDrug?.id ?? ""}
@@ -1675,8 +1677,8 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                       <div className="flex min-w-80 flex-col whitespace-normal">
                         <span>{mapping.eaushadhi_drug_details.name}</span>
                         <span className="text-xs text-gray-500">
-                          {t("dvdms_drug_id")}:{" "}
-                          {mapping.eaushadhi_drug_details.id}
+                          {t("brand_id")}:{" "}
+                          {mapping.eaushadhi_drug_details.brand_id}
                           {"\u00A0\u00A0"}({t("group_id")}:{" "}
                           {mapping.eaushadhi_drug_details.group_id})
                         </span>

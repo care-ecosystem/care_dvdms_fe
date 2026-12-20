@@ -18,7 +18,7 @@ export interface ProductMappingCsvRow {
 }
 
 const REQUIRED_HEADERS = [
-  "DVDMS Drug ID",
+  "DVDMS Brand ID",
   "DVDMS Drug Name",
   "Product Knowledge Name",
   "Product Knowledge Slug",
@@ -38,7 +38,7 @@ function validateCSVRows(rows: string[][], headers: string[]): number[] {
   const emptyRows: number[] = [];
 
   const headerIndices = {
-    drugId: headers.indexOf("DVDMS Drug ID"),
+    drugId: headers.indexOf("DVDMS Brand ID"),
     drugName: headers.indexOf("DVDMS Drug Name"),
     pkName: headers.indexOf("Product Knowledge Name"),
     pkSlug: headers.indexOf("Product Knowledge Slug"),
@@ -145,7 +145,7 @@ function toProductMappingRows(
   headers: string[],
 ): ProductMappingCsvRow[] {
   const headerIndices = {
-    drugId: headers.indexOf("DVDMS Drug ID"),
+    drugId: headers.indexOf("DVDMS Brand ID"),
     drugName: headers.indexOf("DVDMS Drug Name"),
     pkName: headers.indexOf("Product Knowledge Name"),
     pkSlug: headers.indexOf("Product Knowledge Slug"),

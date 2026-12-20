@@ -313,7 +313,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
 
   const drugIds = useMemo(
     () =>
-      Array.from(new Set(apiItems.map((item) => item.drug_id).filter(Boolean))),
+      Array.from(
+        new Set(apiItems.map((item) => item.brand_id).filter(Boolean)),
+      ),
     [apiItems],
   );
 
@@ -327,8 +329,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const orderProductKnowledgeByDrugId = useMemo(() => {
     const byDrugId = new Map<string, ProductKnowledge>();
     for (const recordItem of recordOrderItems ?? []) {
-      if (recordItem.drug?.id && recordItem.supply_request?.item) {
-        byDrugId.set(recordItem.drug.id, recordItem.supply_request.item);
+      if (recordItem.drug?.brand_id && recordItem.supply_request?.item) {
+        byDrugId.set(recordItem.drug.brand_id, recordItem.supply_request.item);
       }
     }
     return byDrugId;
@@ -400,8 +402,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const unitIdByDrugId = useMemo(() => {
     const byDrugId = new Map<string, string>();
     for (const recordItem of recordOrderItems ?? []) {
-      if (recordItem.drug?.id && recordItem.drug.unit_id) {
-        byDrugId.set(recordItem.drug.id, recordItem.drug.unit_id);
+      if (recordItem.drug?.brand_id && recordItem.drug.unit_id) {
+        byDrugId.set(recordItem.drug.brand_id, recordItem.drug.unit_id);
       }
     }
     for (const [drugId, mapping] of mappingsByDrugId ?? []) {
@@ -494,7 +496,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       balanceItems.map((item) => ({
         ...createEmptyDeliveryItem(),
         inward_record_item: item.id,
-        drug_id: item.drug_id,
+        // drug_id carries the DVDMS brand id (unique)
+        drug_id: item.brand_id,
         drug_name: item.drug_name,
         eaushadhi_batch: item.batch,
         eaushadhi_expiry: toDateInputValue(item.expiry_date),
@@ -503,7 +506,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
         quantity_dispatched: String(toQuantity(item.received_quantity)),
         quantity_damaged: "0",
         quantity_short: "0",
-        product_knowledge: productKnowledgeByDrugId.get(item.drug_id),
+        product_knowledge: productKnowledgeByDrugId.get(item.brand_id),
       })),
     );
   }, [
@@ -881,7 +884,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       replaceEditFields(
         rows.map((row) => {
           const drugId =
-            inwardItemById.get(row.savedItem.inward_record_item.id)?.drug_id ??
+            inwardItemById.get(row.savedItem.inward_record_item.id)?.brand_id ??
             "";
           return {
             ...createEmptyDeliveryItem(),
@@ -1732,10 +1735,10 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                                             {item.inward_record_item
                                               .item_name || "—"}
                                           </span>
-                                          {inwardItem?.drug_id && (
+                                          {inwardItem?.brand_id && (
                                             <span className="text-xs text-gray-500">
-                                              {t("drug_id")}:{" "}
-                                              {inwardItem.drug_id}
+                                              {t("brand_id")}:{" "}
+                                              {inwardItem.brand_id}
                                             </span>
                                           )}
                                         </div>
@@ -1748,8 +1751,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                                             .batch_number || "—"}
                                         </span>
                                         {(() => {
-                                          const unit = inwardItem?.drug_id
-                                            ? unitForDrugId(inwardItem.drug_id)
+                                          const unit = inwardItem?.brand_id
+                                            ? unitForDrugId(inwardItem.brand_id)
                                             : undefined;
                                           return unit ? (
                                             <span className="text-xs text-gray-500">

@@ -128,7 +128,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
             </span>
             {row.drug_id && (
               <span className="text-xs text-gray-500">
-                {t("id")}: {row.drug_id}
+                {t("brand_id")}: {row.drug_id}
               </span>
             )}
           </div>

@@ -58,7 +58,7 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
   const { facilityId, locationId, requestOrderId } = props;
 
   const {
-    canManage,
+    canUse,
     isPermissionsLoading,
     isPermissionsError,
     institute,
@@ -67,14 +67,14 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
     isDvdmsOrder,
     isUnverified,
   } = useDvdmsOrder(facilityId, locationId, requestOrderId);
-  const showBar = canManage && isDvdmsOrder;
+  const showBar = isDvdmsOrder;
 
-  // Only users who can manage DVDMS are held to its flow; until permissions are
+  // Only users who can use DVDMS are held to its flow; until permissions are
   // known, block rather than let one through.
   const blockDelivery =
     isPermissionsLoading ||
     isPermissionsError ||
-    (canManage && (isDvdmsOrder || isUnverified));
+    (canUse && (isDvdmsOrder || isUnverified));
 
   /**
    * Blocks core's "Create Delivery Order" action while the order is being

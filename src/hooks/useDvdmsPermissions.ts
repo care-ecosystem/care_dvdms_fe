@@ -6,7 +6,6 @@ const STALE_TIME = 5 * 60 * 1000;
 
 // Slugs registered by care_dvdms' CareDVDMSPermissions.
 const CAN_USE = "can_use_dvdms_integration";
-const CAN_MANAGE = "can_manage_dvdms_integration";
 
 /**
  * The current user's DVDMS permissions in a facility, matching the backend's
@@ -14,8 +13,7 @@ const CAN_MANAGE = "can_manage_dvdms_integration";
  * until resolved. A false flag is a confirmed denial only when `isError` is
  * also false; `isError` means a lookup failed, so they are unknown.
  *
- * `canManage` is what creating and updating record orders requires; `canUse`
- * is enough to read them.
+ * `canUse` is enough to read and write record orders.
  */
 export default function useDvdmsPermissions(facilityId: string) {
   const user = useQuery({
@@ -34,7 +32,6 @@ export default function useDvdmsPermissions(facilityId: string) {
     !!facility.data?.permissions?.includes(permission);
 
   const canUse = has(CAN_USE);
-  const canManage = has(CAN_MANAGE);
 
   // A failed background refetch that kept earlier data is not a failed lookup.
   const isLookupFailed =
@@ -42,8 +39,7 @@ export default function useDvdmsPermissions(facilityId: string) {
 
   return {
     canUse,
-    canManage,
     isLoading: user.isLoading || facility.isLoading,
-    isError: !(canUse && canManage) && isLookupFailed,
+    isError: !canUse && isLookupFailed,
   };
 }

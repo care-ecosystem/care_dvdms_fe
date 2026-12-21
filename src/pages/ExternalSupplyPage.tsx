@@ -16,7 +16,7 @@ import DvdmsNotConfigured from "@/components/DvdmsNotConfigured";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
-import RecordOrderTable from "@/components/RecordOrderTable";
+import RequestOrderTable from "@/components/RequestOrderTable";
 import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
@@ -425,7 +425,7 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
             className="mt-2 space-y-4"
           >
             {renderFilters()}
-            <RecordOrderTable
+            <RequestOrderTable
               facilityId={facilityId}
               locationId={locationId}
               orders={orders}

@@ -475,21 +475,5 @@
   "entered_in_error": "Entered in Error",
   "select_product_required": "Select a product",
   "row_error": "Row {{row}}: {{message}}",
-  "expiry_date_required": "Expiry date is required",
-  "more_actions": "More Actions",
-  "new_order_name": "New order name",
-  "repeat_of": "Repeat of {{name}}",
-  "repeat_order": "Repeat order",
-  "repeat_order_description": "Creates a new draft from <strong>{{name}}</strong>. You can change its items before saving.",
-  "repeat_order_load_failed": "Could not load the order to repeat. Please try again.",
-  "repeat_order_failed": "Could not repeat the order. Nothing was created.",
-  "item": "Item",
-  "quantity": "Quantity",
-  "add_item": "Add Item",
-  "save_list": "Save list",
-  "repeat_items_save_failed": "Could not save the items. Nothing was saved.",
-  "no_supply_requests_found": "No supply requests found",
-  "add_items_to_get_started": "Add items to get started",
-  "add_from_item_list": "Add from Item List",
-  "repeat_items_load_failed": "Could not load items"
+  "expiry_date_required": "Expiry date is required"
 }

@@ -48,7 +48,6 @@ type ProductKnowledgeSelectProps = {
   className?: string;
   hideClearButton?: boolean;
   defaultOpen?: boolean;
-  disabled?: boolean;
 };
 
 const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
@@ -59,7 +58,6 @@ const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
   className,
   hideClearButton = false,
   defaultOpen = false,
-  disabled,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
   const [open, setOpen] = useState(defaultOpen);
@@ -162,7 +160,6 @@ const ProductKnowledgeSelect: FC<ProductKnowledgeSelectProps> = ({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            disabled={disabled}
             className={cn(
               "justify-between px-3 py-2 w-full shadow-xs border-gray-300 h-auto min-h-9",
               "hover:bg-gray-50 hover:text-gray-900",

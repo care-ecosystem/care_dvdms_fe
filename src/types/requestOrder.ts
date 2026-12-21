@@ -33,16 +33,14 @@ export interface RequestOrder {
 
 export type RequestOrderCreatePayload = {
   name: string;
-  note?: string;
+  note: string;
   intent: string;
   category: string;
   priority: string;
   reason: string;
-  supplier?: string;
-  origin?: string;
+  supplier: string;
   destination: string;
   status: string;
-  tags?: { tag: string }[];
 };
 
 /**

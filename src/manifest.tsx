@@ -3,6 +3,7 @@ import { Truck } from "lucide-react";
 
 import en from "../public/locale/en.json";
 import routes from "./routes";
+import PrintRequestOrderDvdms from "./components/pluggables/PrintRequestOrderDvdms";
 import RequestOrderShowDvdmsFooter from "./components/pluggables/RequestOrderShowDvdmsFooter";
 
 const manifest = {
@@ -26,12 +27,24 @@ const manifest = {
       },
       priority: 10,
     },
+    {
+      component: "PrintRequestOrder",
+      replacement: PrintRequestOrderDvdms,
+      condition: {
+        custom: (ctx: { route?: string }) =>
+          /\/inventory\/external\/orders\/[^/]+\/[^/]+\/print$/.test(
+            ctx.route ?? "",
+          ),
+      },
+      priority: 10,
+    },
   ],
   encounterTabs: {
     // TODO: add encounter tabs if needed
   },
   navItems: [
     {
+      id: "facility.dvdms",
       name: "DVDMS",
       url: "dvdms",
       icon: <Truck />,

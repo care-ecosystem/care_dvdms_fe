@@ -1,16 +1,15 @@
-import { FC, useEffect, useMemo, useState } from "react";
+import { useNavigate, useGoBack } from "@/lib/navigation";
+import { FC, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { apis } from "@/apis";
 import { I18N_NAMESPACE, LIST_FETCH_LIMIT } from "@/lib/constants";
-import { goBack } from "@/lib/navigation";
 import { dvdmsRecordPath } from "@/lib/paths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,13 +23,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import BackButton from "@/components/BackButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
 import {
@@ -38,8 +32,6 @@ import {
   useShortcutSubContext,
 } from "@/context/ShortcutContext";
 import { REQUEST_ORDER_STATUS_VARIANTS } from "@/types/requestOrder";
-
-const PAGE_SIZE = 14;
 
 type RequestOrderEditPageProps = {
   facilityId: string;
@@ -61,6 +53,8 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
   recordOrderId,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const goBack = useGoBack();
+  const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
 
@@ -83,7 +77,11 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
 
   const { data: recordOrdersResponse, isLoading: isLoadingRecordOrder } =
     useQuery({
-      queryKey: ["dvdms_record_order_for_request", institute?.id, requestOrderId],
+      queryKey: [
+        "dvdms_record_order_for_request",
+        institute?.id,
+        requestOrderId,
+      ],
       queryFn: () =>
         apis.recordOrders.list(institute!.id, {
           order: requestOrderId,
@@ -95,142 +93,23 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
     (item) => item.id === recordOrderId,
   );
 
-  const { data: pendingOrdersResponse, isLoading: isPendingOrdersLoading } =
-    useQuery({
-      queryKey: ["dvdms_pending_request_orders", facilityId, locationId],
-      queryFn: () =>
-        apis.requestOrders.list(facilityId, {
-          destination: locationId,
-          limit: PAGE_SIZE,
-          offset: 0,
-          status: "pending",
-          origin_isnull: true,
-        }),
-    });
-
-  const orderOptionsMap = new Map(
-    (pendingOrdersResponse?.results ?? []).map((order) => [order.id, order]),
-  );
-  if (linkedOrder) orderOptionsMap.set(linkedOrder.id, linkedOrder);
-  const orderOptions = Array.from(orderOptionsMap.values());
-
   const formSchema = useMemo(
-    () =>
-      z.object({
-        name: z.string().trim().min(1, t("name_required")),
-        order: z.string().min(1, t("order_required")),
-        supplierName: z.string(),
-      }),
+    () => z.object({ name: z.string().trim().min(1, t("name_required")) }),
     [t],
   );
 
   const form = useForm({
     resolver: zodResolver(formSchema),
-    defaultValues: { name: "", order: "", supplierName: "" },
+    defaultValues: { name: "" },
   });
 
   useEffect(() => {
-    if (recordOrder && linkedOrder) {
-      form.reset({
-        name: recordOrder.name,
-        order: linkedOrder.id,
-        supplierName: linkedOrder.supplier?.name ?? "",
-      });
-    }
-  }, [recordOrder, linkedOrder, form]);
-
-  const selectedOrderId = form.watch("order");
-  const selectedOrder = orderOptions.find(
-    (order) => order.id === selectedOrderId,
-  );
-
-  const [confirmedStoreId, setConfirmedStoreId] = useState<string | null>(
-    null,
-  );
-  const [confirmedStoreName, setConfirmedStoreName] = useState("");
-  const [confirmedSupplierId, setConfirmedSupplierId] = useState<
-    string | null
-  >(null);
-  const [confirmedWarehouseName, setConfirmedWarehouseName] = useState("");
-
-  useEffect(() => {
-    form.setValue("supplierName", selectedOrder?.supplier?.name ?? "");
-
-    if (recordOrder && selectedOrder?.id === recordOrder.order.id) {
-      setConfirmedStoreId(recordOrder.institute_store.id);
-      setConfirmedStoreName(recordOrder.institute_store.eaushadhi_store_name);
-      setConfirmedSupplierId(recordOrder.institute_supplier.id);
-      setConfirmedWarehouseName(
-        recordOrder.institute_supplier.eaushadhi_warehouse_name,
-      );
-    } else {
-      setConfirmedStoreId(null);
-      setConfirmedStoreName("");
-      setConfirmedSupplierId(null);
-      setConfirmedWarehouseName("");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedOrder, recordOrder, form]);
-
-  const { mutate: confirmSupplier, isPending: isConfirming } = useMutation({
-    mutationFn: async () => {
-      if (!selectedOrder?.supplier || !selectedOrder.destination) {
-        throw new Error("Select an order first.");
-      }
-      if (!institute) {
-        throw new Error("No DVDMS institute configured for this facility.");
-      }
-      const [suppliersResponse, storesResponse] = await Promise.all([
-        apis.supplierMappings.list(institute.id),
-        apis.dvdmsInstituteStores.list(facilityId, institute.id),
-      ]);
-      const supplier = suppliersResponse.results.find(
-        (item) => item.supplier?.id === selectedOrder.supplier!.id,
-      );
-      if (!supplier) {
-        throw new Error("No matching DVDMS supplier found.");
-      }
-      const store = storesResponse.results.find(
-        (item) => item.store.id === selectedOrder.destination!.id,
-      );
-      if (!store) {
-        throw new Error("No matching DVDMS store found.");
-      }
-      return { supplier, store };
-    },
-    onSuccess: ({ supplier, store }) => {
-      setConfirmedSupplierId(supplier.id);
-      setConfirmedWarehouseName(supplier.eaushadhi_warehouse_name);
-      setConfirmedStoreId(store.id);
-      setConfirmedStoreName(store.eaushadhi_store_name);
-    },
-    onError: () => {
-      setConfirmedSupplierId(null);
-      setConfirmedWarehouseName("");
-      setConfirmedStoreId(null);
-      setConfirmedStoreName("");
-      toast.error(t("failed_to_confirm_supplier"));
-    },
-  });
+    if (recordOrder) form.reset({ name: recordOrder.name });
+  }, [recordOrder, form]);
 
   const { mutate: updateRecordOrder, isPending: isUpdating } = useMutation({
-    mutationFn: async (name: string) => {
-      if (
-        !recordOrder ||
-        !institute ||
-        !selectedOrder ||
-        !confirmedSupplierId ||
-        !confirmedStoreId
-      ) {
-        return Promise.reject(new Error("Confirm the supplier first."));
-      }
-      return apis.recordOrders.update(institute.id, recordOrder.id, {
-        name,
-        order: selectedOrder.id,
-        institute_store: confirmedStoreId,
-        institute_supplier: confirmedSupplierId,
-      });
-    },
+    mutationFn: (name: string) =>
+      apis.recordOrders.update(institute!.id, recordOrderId, { name }),
     onSuccess: () => {
       toast.success(t("record_order_updated_successfully"));
       queryClient.invalidateQueries({ queryKey: ["dvdms_record_orders"] });
@@ -249,8 +128,8 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
 
   if (isLoading) {
     return (
-      <div className="md:px-6 py-0 min-w-0">
-        <div className="container mx-auto max-w-5xl space-y-4">
+      <div className="py-4 min-w-0">
+        <div className="container mx-auto max-w-3xl space-y-4">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -259,7 +138,7 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
   }
 
   return (
-    <div className="md:px-6 py-0 min-w-0">
+    <div className="py-4 min-w-0">
       <div className="container mx-auto max-w-5xl">
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
@@ -273,6 +152,10 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
               {t(recordOrder?.status ?? "draft")}
             </Badge>
           </h1>
+          <BackButton variant="outline" size="icon" fallback={returnPath}>
+            <X className="size-5" />
+            <span className="sr-only">{t("close")}</span>
+          </BackButton>
         </div>
         <Form {...form}>
           <form onSubmit={onSubmit} className="space-y-6">
@@ -300,54 +183,29 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                   />
 
                   <div className="grid sm:grid-cols-2 gap-4 items-start">
-                    <FormField
-                      control={form.control}
-                      name="order"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t("order")}</FormLabel>
-                          <Select
-                            onValueChange={field.onChange}
-                            value={field.value}
-                            disabled={isPendingOrdersLoading}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="w-full h-9">
-                                <SelectValue
-                                  placeholder={t("select_pending_order")}
-                                />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {orderOptions.map((order) => (
-                                <SelectItem key={order.id} value={order.id}>
-                                  {order.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    <FormItem>
+                      <FormLabel>{t("order")}</FormLabel>
+                      <FormControl>
+                        <Input
+                          className="h-9"
+                          value={linkedOrder?.name ?? ""}
+                          readOnly
+                          disabled
+                        />
+                      </FormControl>
+                    </FormItem>
 
-                    <FormField
-                      control={form.control}
-                      name="supplierName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t("supplier")}</FormLabel>
-                          <FormControl>
-                            <Input
-                              className="h-9"
-                              value={field.value}
-                              readOnly
-                              disabled
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
+                    <FormItem>
+                      <FormLabel>{t("supplier")}</FormLabel>
+                      <FormControl>
+                        <Input
+                          className="h-9"
+                          value={linkedOrder?.supplier?.name ?? ""}
+                          readOnly
+                          disabled
+                        />
+                      </FormControl>
+                    </FormItem>
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-4 items-start">
@@ -356,7 +214,10 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                       <FormControl>
                         <Input
                           className="h-9"
-                          value={confirmedStoreName}
+                          value={
+                            recordOrder?.institute_store.eaushadhi_store_name ??
+                            ""
+                          }
                           readOnly
                           disabled
                         />
@@ -368,7 +229,10 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                       <FormControl>
                         <Input
                           className="h-9"
-                          value={confirmedWarehouseName}
+                          value={
+                            recordOrder?.institute_supplier
+                              .eaushadhi_warehouse_name ?? ""
+                          }
                           readOnly
                           disabled
                         />
@@ -377,7 +241,9 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                   </div>
                 </div>
 
-                <div className="border-t border-gray-200 pt-4 flex justify-end space-x-3">
+                <Separator className="my-2" />
+
+                <div className="flex justify-end space-x-3">
                   <Button
                     type="button"
                     variant="outline"
@@ -386,22 +252,13 @@ const RequestOrderEditPageContent: FC<RequestOrderEditPageProps> = ({
                     {t("cancel")}
                     <ShortcutBadge actionId="cancel-action" />
                   </Button>
-                  {confirmedSupplierId && confirmedStoreId ? (
-                    <Button type="submit" disabled={isUpdating}>
-                      {isUpdating && <Loader2Icon className="size-4 animate-spin" />}
-                      {isUpdating ? t("saving") : t("save")}
-                      <ShortcutBadge actionId="enter-action" />
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      disabled={!selectedOrder || isConfirming}
-                      onClick={() => confirmSupplier()}
-                    >
-                      {isConfirming && <Loader2Icon className="size-4 animate-spin" />}
-                      {isConfirming ? t("confirming") : t("confirm")}
-                    </Button>
-                  )}
+                  <Button type="submit" disabled={isUpdating}>
+                    {isUpdating && (
+                      <Loader2Icon className="size-4 animate-spin" />
+                    )}
+                    {t("save")}
+                    <ShortcutBadge actionId="enter-action" />
+                  </Button>
                 </div>
               </CardContent>
             </Card>

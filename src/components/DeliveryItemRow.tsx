@@ -14,9 +14,9 @@ import {
   DeliveryItemFormValues,
   DeliveryItemsFormValues,
 } from "@/types/deliveryItemForm";
-import { DvdmsLookupUnit } from "@/types/dvdms_config";
+import { DvdmsLookupUnit } from "@/types/dvdmsLookup";
 
-const QUANTITY_INPUT_CLASS = "h-9 w-full min-w-[3.5rem]";
+const QUANTITY_INPUT_CLASS = "h-9 w-20";
 
 type DeliveryItemRowProps = {
   form: UseFormReturn<DeliveryItemsFormValues>;
@@ -89,36 +89,34 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
           ),
         )
       : undefined;
-  const damagedLimit = Math.max(0, dispatched - readQuantity("quantity_short"));
-  const receivedLimit = Math.max(
-    0,
-    dispatched - readQuantity("quantity_damaged"),
-  );
-
-  const applyDamaged = (value: string) => {
-    const total = readQuantity("quantity_dispatched");
-    const short = readQuantity("quantity_short");
-    const damaged = Math.min(toQuantity(value), Math.max(0, total - short));
-    setField("quantity_damaged", String(damaged));
-    setField("received_quantity", String(total - damaged - short));
-  };
+  const receivedLimit = Math.max(0, dispatched - toQuantity(watchedDamaged));
 
   const applyReceived = (value: string) => {
-    const total = readQuantity("quantity_dispatched");
     const damaged = readQuantity("quantity_damaged");
-    const received = Math.min(toQuantity(value), Math.max(0, total - damaged));
+    const received = Math.min(
+      toQuantity(value),
+      Math.max(0, dispatched - damaged),
+    );
     setField("received_quantity", String(received));
-    setField("quantity_short", String(total - damaged - received));
+    setField(
+      "quantity_short",
+      String(Math.max(0, dispatched - damaged - received)),
+    );
   };
 
-  // Product and expiry only matter for stock, so a row with nothing received skips them.
-  const requiredWhenReceived = {
-    validate: (value: unknown) =>
-      !!value || readQuantity("received_quantity") === 0,
+  const applyDamaged = (value: string) => {
+    const damaged = Math.min(toQuantity(value), dispatched);
+    const received = Math.min(
+      readQuantity("received_quantity"),
+      dispatched - damaged,
+    );
+    setField("quantity_damaged", String(damaged));
+    setField("received_quantity", String(received));
+    setField("quantity_short", String(dispatched - damaged - received));
   };
 
   return (
-    <TableRow className="divide-x divide-gray-200 hover:bg-gray-50/50">
+    <TableRow className="hover:bg-gray-50/50">
       {/* eAushadhi drug */}
       {isFirstInGroup && (
         <TableCell rowSpan={groupIndices.length} className="align-top p-2">
@@ -135,7 +133,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         </TableCell>
       )}
 
-      <TableCell className="align-top p-2 text-sm text-gray-900">
+      <TableCell className="align-top p-2">
         <div className="flex flex-col">
           <span>{row.eaushadhi_batch || "—"}</span>
           {unit && (
@@ -146,15 +144,13 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         </div>
       </TableCell>
 
-
-      <TableCell className="align-top p-2 text-sm text-gray-900">
+      <TableCell className="align-top p-2">
         {row.eaushadhi_expiry ? (
           formatDate(row.eaushadhi_expiry)
         ) : (
           <FormField
             control={form.control}
             name={`items.${index}.expiry_date`}
-            rules={requiredWhenReceived}
             render={({ field }) => (
               <>
                 <FormControl>
@@ -176,13 +172,11 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         )}
       </TableCell>
 
-
       {/* CARE product knowledge */}
       <TableCell className="align-top p-2">
         <FormField
           control={form.control}
           name={`items.${index}.product_knowledge`}
-          rules={requiredWhenReceived}
           render={({ field }) => (
             <>
               <FormControl>
@@ -210,29 +204,21 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
       </TableCell>
 
       {isFirstInGroup && (
-        <TableCell
-          rowSpan={groupIndices.length}
-          className="align-top p-2 text-sm text-gray-900 tabular-nums"
-        >
+        <TableCell rowSpan={groupIndices.length} className="align-top p-2">
           {requestedQuantity ?? "—"}
         </TableCell>
       )}
 
-      <TableCell className="align-top p-2 text-sm text-gray-900 tabular-nums">
-        {dispatched}
-      </TableCell>
+      <TableCell className="align-top p-2">{dispatched}</TableCell>
 
       {/* Physical received — good plus damaged, derived */}
-      <TableCell className="align-top p-2 text-sm text-gray-900 tabular-nums">
-        {physicalReceived}
-      </TableCell>
+      <TableCell className="align-top p-2">{physicalReceived}</TableCell>
 
       {/* Received (accepted into CARE stock) */}
       <TableCell className="align-top p-2">
         <FormField
           control={form.control}
           name={`items.${index}.received_quantity`}
-          rules={{ required: true, min: 0 }}
           render={({ field }) => (
             <>
               <FormControl>
@@ -259,7 +245,6 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
         <FormField
           control={form.control}
           name={`items.${index}.quantity_damaged`}
-          rules={{ required: true, min: 0 }}
           render={({ field }) => (
             <>
               <FormControl>
@@ -267,7 +252,7 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
                   {...field}
                   type="number"
                   min={0}
-                  max={damagedLimit}
+                  max={dispatched}
                   onChange={(event) => {
                     field.onChange(event);
                     applyDamaged(event.target.value);
@@ -282,16 +267,14 @@ const DeliveryItemRow: FC<DeliveryItemRowProps> = ({
       </TableCell>
 
       {/* Shortage — damaged plus missing, derived */}
-      <TableCell className="align-top p-2 text-sm text-gray-900 tabular-nums">
-        {shortage}
-      </TableCell>
+      <TableCell className="align-top p-2">{shortage}</TableCell>
 
       {/* What is still owed on the order: requested less the good quantity */}
       {isFirstInGroup && (
         <TableCell
           rowSpan={groupIndices.length}
           className={cn(
-            "align-top p-2 text-sm text-gray-900 tabular-nums",
+            "align-top p-2",
             !!remainingToFulfill && "font-semibold text-red-700",
           )}
         >

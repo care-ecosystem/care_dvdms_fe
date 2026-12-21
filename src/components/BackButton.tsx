@@ -1,8 +1,8 @@
+import { useGoBack } from "@/lib/navigation";
 import { ComponentProps, MouseEvent, ReactNode } from "react";
 import type { VariantProps } from "class-variance-authority";
 
 import { Button, ButtonVariant, buttonVariants } from "@/components/ui/button";
-import { goBack } from "@/lib/navigation";
 
 type BackButtonProps = {
   children: ReactNode;
@@ -25,6 +25,7 @@ export default function BackButton({
   onClick,
   ...props
 }: BackButtonProps) {
+  const goBack = useGoBack();
   return (
     <Button
       {...props}

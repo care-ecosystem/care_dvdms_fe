@@ -17,11 +17,10 @@ export interface DeliveryOrderCreatePayload {
 }
 
 export interface DeliveryOrderUpdatePayload {
-  id: string;
   status: DeliveryOrderStatus;
   name: string;
-  destination: string;
-  supplier: string;
+  note?: string;
+  extensions: Record<string, unknown>;
 }
 
 export interface DeliveryOrderRetrieve {
@@ -29,5 +28,16 @@ export interface DeliveryOrderRetrieve {
   status: DeliveryOrderStatus;
   name: string;
   note?: string;
+  extensions?: Record<string, unknown>;
   created_date: string;
 }
+
+/**
+ * An order in these states is settled: core allows only a cancellation out of
+ * `completed`, and refuses any status change out of the other two.
+ */
+export const FINALISED_DELIVERY_ORDER_STATUSES: DeliveryOrderStatus[] = [
+  DeliveryOrderStatus.completed,
+  DeliveryOrderStatus.abandoned,
+  DeliveryOrderStatus.entered_in_error,
+];

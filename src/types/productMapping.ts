@@ -1,30 +1,43 @@
-import { RecordOrderUser } from "@/types/recordOrder";
-import { RecordItemOrderDrug } from "@/types/recordOrderItem";
+import { DvdmsInstituteUser } from "@/types/dvdmsInstitute";
+import { ProductKnowledge } from "@/types/productKnowledge";
 
-export interface ProductMappingSupplyRequestItem {
+export interface DvdmsProductMappingDrugDetails {
   id: string;
-  status: string;
+  name: string;
+  brand_id: string;
+  group_id: string;
+  sub_group_id: string;
+  unit_id: string;
+  drug_category: string;
 }
 
-export interface ProductMappingSupplyRequest {
+export interface DvdmsProductMapping {
   id: string;
-  item: ProductMappingSupplyRequestItem;
-  quantity: string;
-  status: string;
-}
-
-export interface ProductMapping {
-  id: string;
-  eaushadhi_drug_details: RecordItemOrderDrug;
-  product_knowledge_id: string;
-  usage_count: number;
-  created_by: RecordOrderUser | null;
-  updated_by: RecordOrderUser | null;
+  institute_id: string;
+  eaushadhi_drug_details: DvdmsProductMappingDrugDetails;
+  product_knowledge: ProductKnowledge | null;
+  mapping_type: string | null;
+  archived?: boolean;
+  archived_reason?: string | null;
+  usage_count: number | null;
+  last_used_date: string | null;
+  created_by: DvdmsInstituteUser | null;
+  updated_by: DvdmsInstituteUser | null;
   created_date: string;
   modified_date: string;
 }
 
+export type DvdmsProductMappingCreatePayload = {
+  eaushadhi_drug_id: string;
+  product_knowledge_id: string;
+  mapping_type?: string;
+};
+
+export type DvdmsProductMappingUpdatePayload = Partial<
+  Omit<DvdmsProductMappingCreatePayload, "mapping_type">
+>;
+
 export interface RecordOrderProductMapping {
-  supply_request: ProductMappingSupplyRequest;
-  product_mapping: ProductMapping | null;
+  supply_request: { id: string };
+  product_mapping: DvdmsProductMapping | null;
 }

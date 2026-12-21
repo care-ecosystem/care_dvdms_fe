@@ -1,8 +1,8 @@
+import { useNavigate } from "@/lib/navigation";
 import { ComponentType, FC, MouseEvent, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
-import { ArrowRight, BadgeCheck, Send } from "lucide-react";
+import { ArrowRight, BadgeCheck, Loader2Icon, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { apis } from "@/apis";
@@ -20,8 +20,7 @@ import {
   ShortcutProvider,
   useShortcutSubContext,
 } from "@/context/ShortcutContext";
-import useDvdmsLocation from "@/hooks/useDvdmsLocation";
-import useDvdmsPermissions from "@/hooks/useDvdmsPermissions";
+import useDvdmsOrder from "@/hooks/useDvdmsOrder";
 import { getRecordOrderName } from "@/utils/pluginConfig";
 
 type RequestOrderShowProps = {
@@ -63,81 +62,17 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
   const { facilityId, locationId, requestOrderId } = props;
 
-  // Without `canUse` the DVDMS lookups would only be denied, so they are
-  // skipped and the page is left to core.
   const {
     canUse,
-    isLoading: isPermissionsLoading,
-    isError: isPermissionsError,
-  } = useDvdmsPermissions(facilityId);
-
-  // Core's query key, shared with the core page.
-  const {
-    data: requestOrder,
-    isLoading: isOrderLoading,
-    isError: isOrderError,
-  } = useQuery({
-    queryKey: ["requestOrders", requestOrderId],
-    queryFn: () => apis.requestOrders.retrieve(facilityId, requestOrderId),
-  });
-
-  const {
+    isPermissionsLoading,
+    isPermissionsError,
     institute,
-    locationId: storeLocationId,
-    isLoading: isLocationLoading,
-    isError: isStoresError,
-  } = useDvdmsLocation(facilityId, locationId, canUse);
-
-  const {
-    data: supplierMappings,
-    isLoading: isSuppliersLoading,
-    isError: isSuppliersError,
-  } = useQuery({
-    queryKey: ["dvdms_supplier_mappings", institute?.id],
-    queryFn: () => apis.supplierMappings.list(institute!.id),
-    enabled: canUse && !!institute?.id,
-  });
-
-  const {
-    data: recordOrdersData,
-    isLoading: isRecordOrdersLoading,
-    isError: isRecordOrdersError,
-  } = useQuery({
-    queryKey: ["dvdms_record_order_status", institute?.id, requestOrderId],
-    queryFn: () =>
-      apis.recordOrders.list(institute!.id, {
-        order: requestOrderId,
-        limit: LIST_FETCH_LIMIT,
-        ordering: "-created_date",
-      }),
-    enabled: canUse && !!institute?.id,
-  });
-
-  // The core route carries no recordOrderId, so reflect the latest record order.
-  const recordOrder = recordOrdersData?.results?.[0];
-
-  const supplierId = requestOrder?.supplier?.id;
-  const isMappedOrder =
-    storeLocationId === locationId &&
-    !!supplierId &&
-    !!supplierMappings?.results.some(
-      (item) => item.supplier?.id === supplierId,
-    );
-
-  const isDvdmsOrder = canUse && (!!recordOrder || isMappedOrder);
+    recordOrder,
+    recordOrdersLoaded,
+    isDvdmsOrder,
+    isUnverified,
+  } = useDvdmsOrder(facilityId, locationId, requestOrderId);
   const showBar = isDvdmsOrder;
-
-  // Until the lookups settle, or if one fails, the order may still be a DVDMS
-  // one: keep delivery creation blocked rather than let one through.
-  const isUnverified =
-    isOrderLoading ||
-    isLocationLoading ||
-    isSuppliersLoading ||
-    isRecordOrdersLoading ||
-    isOrderError ||
-    isStoresError ||
-    isSuppliersError ||
-    isRecordOrdersError;
 
   // Only users who can use DVDMS are held to its flow; until permissions are
   // known, block rather than let one through.
@@ -188,7 +123,7 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
             requestOrderId={requestOrderId}
             instituteId={institute?.id}
             recordOrder={recordOrder}
-            recordOrdersLoaded={!!recordOrdersData}
+            recordOrdersLoaded={recordOrdersLoaded}
           />
         </ShortcutProvider>
       )}
@@ -205,6 +140,7 @@ const DvdmsFooterBar: FC<BarProps> = ({
   recordOrdersLoaded,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   useShortcutSubContext("facility:inventory");
 
@@ -424,16 +360,14 @@ const DvdmsFooterBar: FC<BarProps> = ({
               onClick={handleClick}
               disabled={!canSend}
             >
-              {recordOrder ? (
+              {isCreating ? (
+                <Loader2Icon className="mr-2 size-4 animate-spin" />
+              ) : recordOrder ? (
                 <ArrowRight className="mr-2 size-4" />
               ) : (
                 <Send className="mr-2 size-4" />
               )}
-              {recordOrder
-                ? t("view_in_dvdms")
-                : isCreating
-                  ? t("creating")
-                  : t("send_order_to_dvdms")}
+              {recordOrder ? t("view_in_dvdms") : t("send_order_to_dvdms")}
               {/* <ShortcutBadge
                 actionId="link-order-eaushadhi"
                 variant="primary"

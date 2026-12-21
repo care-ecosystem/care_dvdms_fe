@@ -1,22 +1,13 @@
 import { lazy } from "react";
 
-const DvdmsConfigurePage = lazy(() => import("./pages/DvdmsConfigurePage"));
 const DvdmsEntryPage = lazy(() => import("./pages/DvdmsEntryPage"));
 const ExternalSupplyPage = lazy(() => import("./pages/ExternalSupplyPage"));
 const RequestOrderShowPage = lazy(() => import("./pages/RequestOrderShowPage"));
 const RequestOrderEditPage = lazy(() => import("./pages/RequestOrderEditPage"));
-const PrintRequestOrderPage = lazy(
-  () => import("./pages/PrintRequestOrderPage"),
-);
 const ProductMappings = lazy(() => import("./pages/ProductMappings"));
 const AddDeliveryItemsPage = lazy(() => import("./pages/AddDeliveryItemsPage"));
 
 const routes = {
-  "/facility/:facilityId/settings/general/dvdms": ({
-    facilityId,
-  }: {
-    facilityId: string;
-  }) => <DvdmsConfigurePage facilityId={facilityId} />,
   "/facility/:facilityId/settings/general/dvdms/product-mappings": ({
     facilityId,
   }: {
@@ -70,24 +61,6 @@ const routes = {
         recordOrderId={recordOrderId}
       />
     ),
-  "/facility/:facilityId/dvdms/locations/:locationId/orders/:requestOrderId/records/:recordOrderId/print":
-    ({
-      facilityId,
-      requestOrderId,
-      recordOrderId,
-    }: {
-      facilityId: string;
-      locationId: string;
-      requestOrderId: string;
-      recordOrderId: string;
-    }) => (
-      <PrintRequestOrderPage
-        facilityId={facilityId}
-        requestOrderId={requestOrderId}
-        recordOrderId={recordOrderId}
-      />
-    ),
-
   "/facility/:facilityId/dvdms/locations/:locationId/orders/:requestOrderId/records/:recordOrderId/delivery/:deliveryOrderId":
     ({
       facilityId,

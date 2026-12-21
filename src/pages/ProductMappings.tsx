@@ -1,3 +1,4 @@
+import { useGoBack } from "@/lib/navigation";
 import { FC, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,6 @@ import {
 } from "@/apis/query";
 import { BatchRequestBody, BatchResult, HttpMethod } from "@/apis/types";
 import { I18N_NAMESPACE } from "@/lib/constants";
-import { goBack } from "@/lib/navigation";
 import {
   chunk as chunkArray,
   downloadAllProductMappings,
@@ -45,8 +45,10 @@ import Page from "@/components/ui/page";
 import Autocomplete from "@/components/ui/autocomplete";
 import {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -61,7 +63,7 @@ import {
 } from "@/components/ui/table";
 import FileDropzone from "@/components/FileDropzone";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Select,
   SelectContent,
@@ -69,11 +71,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DvdmsProductMapping,
-  DvdmsProductMappingArchiveReason,
-} from "@/types/dvdms_config";
 import { ProductKnowledge, ResourceCategory } from "@/types/productKnowledge";
+import { DvdmsProductMapping } from "@/types/productMapping";
 import { validateCSV } from "@/utils/csvValidation";
 import type {
   DuplicateProductMappingCsvRow,
@@ -261,14 +260,18 @@ const useErrorToast = (message: string | null | undefined, id: string) =>
 const ACTIVE_FILTER = "active";
 const ARCHIVED_FILTER = "archived";
 
+const ARCHIVE_REASON_KEYS: Record<string, string> = {
+  PRODUCT_ARCHIVED: "archive_reason_product_archived",
+  DVDMS_CONFIG_CHANGED: "archive_reason_config_changed",
+};
+
 /** Locale key for an archive reason, falling back to the raw value. */
 const archiveReasonKey = (reason?: string | null) =>
-  reason === DvdmsProductMappingArchiveReason.product_archived
-    ? "archive_reason_product_archived"
-    : undefined;
+  reason ? ARCHIVE_REASON_KEYS[reason] : undefined;
 
 const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const goBack = useGoBack();
   const queryClient = useQueryClient();
 
   const { data: institute, isLoading: instituteLoading } = useQuery({
@@ -500,8 +503,8 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
 
   const isSaving = isCreating || isUpdating;
 
-  const goBackToDvdmsConfig = () => {
-    goBack(`/facility/${facilityId}/settings/general/dvdms`);
+  const goBackToSettings = () => {
+    goBack(`/facility/${facilityId}/settings/general`);
   };
 
   const handleDownloadAllMappings = async () => {
@@ -1087,9 +1090,14 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
         <TableHead>{t("dvdms_drug")}</TableHead>
         <TableHead>{t("created_by")}</TableHead>
         <TableHead>{t("created_date")}</TableHead>
-        <TableHead>
-          {showArchived ? t("archived_reason") : t("actions")}
-        </TableHead>
+        {showArchived ? (
+          <>
+            <TableHead>{t("archived_date")}</TableHead>
+            <TableHead>{t("archived_reason")}</TableHead>
+          </>
+        ) : (
+          <TableHead>{t("actions")}</TableHead>
+        )}
       </TableRow>
     </TableHeader>
   );
@@ -1105,17 +1113,17 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
           type="button"
           variant="outline"
           className="mb-4"
-          onClick={goBackToDvdmsConfig}
+          onClick={goBackToSettings}
         >
-          <ArrowLeftIcon className="mr-2 size-4" />
+          <ArrowLeftIcon className="size-4" />
           {t("back")}
         </Button>
 
         <div className="mb-4 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex flex-col gap-2">
-            <h3 className="text-lg font-semibold text-gray-900">
+            <h1 className="text-xl font-semibold text-gray-900">
               {t("product_mappings")}
-            </h3>
+            </h1>
             <p className="text-sm text-gray-500">
               {t("product_mappings_subtitle")}
             </p>
@@ -1156,9 +1164,9 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
               onClick={handleDownloadAllMappings}
             >
               {isDownloadingMappings ? (
-                <Loader2Icon className="mr-2 size-4 animate-spin" />
+                <Loader2Icon className="size-4 animate-spin" />
               ) : (
-                <DownloadIcon className="mr-2 size-4" />
+                <DownloadIcon className="size-4" />
               )}
               {isDownloadingMappings
                 ? t("downloading_mappings")
@@ -1179,19 +1187,20 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                   disabled={!instituteId}
                   onClick={openUpload}
                 >
-                  <UploadIcon className="mr-2 size-4" />
+                  <UploadIcon className="size-4" />
                   {t("upload_mapping_csv")}
                 </Button>
               </SheetTrigger>
               <SheetContent
-                closeLabel={t("close")}
+                size="lg"
                 showCloseButton={false}
-                className="flex w-full flex-col sm:max-w-2xl overflow-y-auto"
+                className="overflow-hidden"
+                containerClassName="px-4 space-y-3"
               >
                 <SheetHeader>
                   <SheetTitle>{t("upload_mapping_csv")}</SheetTitle>
                 </SheetHeader>
-                <div className="px-1 space-y-3">
+                <SheetBody>
                   <p className="text-sm text-gray-500">
                     {t("upload_mapping_csv_subtitle")}
                   </p>
@@ -1285,7 +1294,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                               )
                             }
                           >
-                            <DownloadIcon className="mr-2 size-4" />
+                            <DownloadIcon className="size-4" />
                             {t("download_validation_report")}
                           </Button>
                         }
@@ -1364,7 +1373,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                                 downloadProductMappingUploadReport(csvReport)
                               }
                             >
-                              <DownloadIcon className="mr-2 size-4" />
+                              <DownloadIcon className="size-4" />
                               {t("download_report")}
                             </Button>
                           }
@@ -1395,36 +1404,36 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                         </CsvStatusCard>
                       );
                     })()}
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={downloadProductMappingTemplate}
-                    >
-                      <DownloadIcon className="mr-2 size-4" />
-                      {t("download_template")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      disabled={
-                        !csvFile ||
-                        csvErrors.length > 0 ||
-                        !csvValidation ||
-                        csvValidation.resolvedRows.length === 0 ||
-                        csvReport.length > 0 ||
-                        isValidatingCsv ||
-                        isUploadingCsv
-                      }
-                      onClick={uploadCsv}
-                    >
-                      {(isValidatingCsv || isUploadingCsv) && (
-                        <Loader2Icon className="mr-2 size-4 animate-spin" />
-                      )}
-                      {t("upload")}
-                    </Button>
-                  </div>
-                </div>
+                </SheetBody>
+                <SheetFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={downloadProductMappingTemplate}
+                  >
+                    <DownloadIcon className="size-4" />
+                    {t("download_template")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={
+                      !csvFile ||
+                      csvErrors.length > 0 ||
+                      !csvValidation ||
+                      csvValidation.resolvedRows.length === 0 ||
+                      csvReport.length > 0 ||
+                      isValidatingCsv ||
+                      isUploadingCsv
+                    }
+                    onClick={uploadCsv}
+                  >
+                    {(isValidatingCsv || isUploadingCsv) && (
+                      <Loader2Icon className="size-4 animate-spin" />
+                    )}
+                    {t("upload")}
+                  </Button>
+                </SheetFooter>
               </SheetContent>
             </Sheet>
 
@@ -1441,16 +1450,17 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                 </Button>
               </SheetTrigger>
               <SheetContent
-                closeLabel={t("close")}
+                size="lg"
                 showCloseButton={false}
-                className="flex w-full flex-col sm:max-w-2xl overflow-y-auto"
+                className="overflow-hidden"
+                containerClassName="px-4 space-y-4"
               >
                 <SheetHeader>
                   <SheetTitle>
                     {editingId ? t("edit_mapping") : t("add_mapping_manually")}
                   </SheetTitle>
                 </SheetHeader>
-                <div className="px-1 space-y-4">
+                <SheetBody>
                   <div className="space-y-2">
                     <Label>
                       {t("category")}
@@ -1562,8 +1572,8 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                       showClearButton={false}
                     />
                   </div>
-                </div>
-                <div className="flex justify-end gap-3">
+                </SheetBody>
+                <SheetFooter>
                   <SheetClose asChild>
                     <Button type="button" variant="outline">
                       {t("cancel")}
@@ -1581,18 +1591,18 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                     onClick={saveMapping}
                   >
                     {(isCheckingDuplicate || isSaving) && (
-                      <Loader2Icon className="mr-2 size-4 animate-spin" />
+                      <Loader2Icon className="size-4 animate-spin" />
                     )}
                     {t("save")}
                   </Button>
-                </div>
+                </SheetFooter>
               </SheetContent>
             </Sheet>
           </div>
         </div>
 
         {instituteLoading || mappingsLoading ? (
-          <Table>
+          <Table columnBorders>
             {mappingsTableHeader}
             <TableBody>
               {Array.from({ length: MAPPINGS_PAGE_SIZE }, (_, i) => (
@@ -1621,6 +1631,11 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                   <TableCell>
                     <Skeleton className="h-8 w-16" />
                   </TableCell>
+                  {showArchived && (
+                    <TableCell>
+                      <Skeleton className="h-4 w-24" />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -1639,18 +1654,14 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
             </p>
           </div>
         ) : mappings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-white px-6 py-12 text-center text-gray-950 shadow-sm">
-            <div className="rounded-full bg-primary/10 p-3 mb-3">
-              <FolderOpenIcon className="text-primary size-6" />
-            </div>
-            <h3 className="text-lg font-semibold mb-1">{t("no_mappings")}</h3>
-            <p className="text-sm text-gray-500">
-              {t("no_mappings_description")}
-            </p>
-          </div>
+          <EmptyState
+            icon={<FolderOpenIcon className="text-primary size-6" />}
+            title={t("no_mappings")}
+            description={t("no_mappings_description")}
+          />
         ) : (
           <>
-            <Table>
+            <Table columnBorders>
               {mappingsTableHeader}
               <TableBody>
                 {mappings.map((mapping) => (
@@ -1659,7 +1670,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                       <div className="flex min-w-60 flex-col whitespace-normal">
                         <span>{mapping.product_knowledge?.name ?? "—"}</span>
                         {mapping.product_knowledge && (
-                          <span className="text-xs text-gray-500">
+                          <span className="text-sm text-gray-500">
                             {t("slug")}:{" "}
                             {getProductKnowledgeSlugValue(
                               mapping.product_knowledge,
@@ -1674,7 +1685,7 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                     <TableCell>
                       <div className="flex min-w-80 flex-col whitespace-normal">
                         <span>{mapping.eaushadhi_drug_details.name}</span>
-                        <span className="text-xs text-gray-500">
+                        <span className="text-sm text-gray-500">
                           {t("dvdms_drug_id")}:{" "}
                           {mapping.eaushadhi_drug_details.id}
                           {"\u00A0\u00A0"}({t("group_id")}:{" "}
@@ -1688,43 +1699,38 @@ const ProductMappings: FC<ProductMappingsProps> = ({ facilityId }) => {
                     <TableCell className="whitespace-nowrap">
                       {formatDate(mapping.created_date)}
                     </TableCell>
-                    <TableCell>
-                      {showArchived ? (
-                        <div className="flex flex-col items-start gap-1">
-                          <Badge variant="destructive" className="rounded-sm">
-                            {t("archived")}
-                          </Badge>
-                          <span className="text-xs text-gray-500">
-                            {archiveReasonLabel(mapping.archived_reason)}
-                          </span>
-                          <span className="text-xs text-gray-400">
-                            {t("last_updated")}:{" "}
-                            {formatDate(mapping.modified_date)}
-                          </span>
-                        </div>
-                      ) : (
+                    {showArchived ? (
+                      <>
+                        <TableCell className="whitespace-nowrap">
+                          {formatDate(mapping.modified_date)}
+                        </TableCell>
+                        <TableCell>
+                          {archiveReasonLabel(mapping.archived_reason)}
+                        </TableCell>
+                      </>
+                    ) : (
+                      <TableCell>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="font-semibold"
                           onClick={() => openEditMapping(mapping)}
                         >
                           <PencilIcon className="size-4" />
                           {t("edit")}
                         </Button>
-                      )}
-                    </TableCell>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            <div className="mt-4 flex justify-center">
+            <div className="mt-6 flex justify-center">
               <Pagination
-                totalCount={mappingsCount}
-                page={mappingsPage}
-                perPage={MAPPINGS_PAGE_SIZE}
-                onPageChange={setMappingsPage}
+                data={{ totalCount: mappingsCount }}
+                cPage={mappingsPage}
+                defaultPerPage={MAPPINGS_PAGE_SIZE}
+                onChange={(page) => setMappingsPage(page)}
               />
             </div>
           </>

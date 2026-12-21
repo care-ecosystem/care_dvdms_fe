@@ -21,14 +21,13 @@ const DvdmsNotConfigured: FC<DvdmsNotConfiguredProps> = ({ hasInstitute }) => {
           ? t("dvdms_store_not_configured")
           : t("dvdms_not_configured")
       }
-
-      action={
-        <p className="text-sm text-gray-500">
+      description={
+        <>
           {t("dvdms_configure_hint")}{" "}
           <span className="font-medium text-gray-900">
             {t("settings")} › {t("general")} › {t("configure_dvdms")}
           </span>
-        </p>
+        </>
       }
     />
   );

@@ -1,7 +1,7 @@
-import { FC, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@/lib/navigation";
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { toast } from "sonner";
 import {
   Ban,
@@ -23,6 +23,7 @@ import {
   DISCARDED_RECORD_ORDER_STATUSES,
   I18N_NAMESPACE,
   LIST_FETCH_LIMIT,
+  MAX_REQUESTS_PER_SUPER_BATCH,
   TERMINAL_RECORD_ORDER_STATUSES,
 } from "@/lib/constants";
 import {
@@ -30,14 +31,10 @@ import {
   dvdmsBasePath,
   dvdmsRecordPath,
 } from "@/lib/paths";
-import {
-  chunk,
-  cn,
-  formatLookupId,
-  formatQuantity,
-  parseLookupId,
-} from "@/lib/utils";
+import { chunk, cn, parseLookupId } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import IssueChangedDialog from "@/components/IssueChangedDialog";
+import useIssueChangedStage from "@/hooks/useIssueChangedStage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -46,14 +43,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import Autocomplete from "@/components/ui/autocomplete";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NavTabs } from "@/components/ui/nav-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -63,6 +58,11 @@ import { TableSkeleton } from "@/components/SkeletonLoading";
 import BackButton from "@/components/BackButton";
 import DvdmsIssuesTable from "@/components/DvdmsIssuesTable";
 import OrderSummaryTable from "@/components/OrderSummaryTable";
+import RequestedItemRow, {
+  CatalogDrugs,
+  RowSelection,
+  toCatalogDrugs,
+} from "@/components/RequestedItemRow";
 import DvdmsIssueStatusBadge from "@/components/DvdmsIssueStatusBadge";
 import {
   ShortcutProvider,
@@ -70,28 +70,22 @@ import {
 } from "@/context/ShortcutContext";
 import { REQUEST_ORDER_STATUS_VARIANTS } from "@/types/requestOrder";
 import {
+  DvdmsErrorCode,
   DvdmsIndentStatus,
   RecordOrder,
+  RecordDeliveryStatus,
   RecordOrderOutward,
   dvdmsErrorKey,
-  isRecordDeliveryReceived,
   toDvdmsIndentStatusKey,
 } from "@/types/recordOrder";
 import { SupplyRequest } from "@/types/supplyRequest";
 import {
-  ProductMapping,
-  RecordOrderProductMapping,
-} from "@/types/productMapping";
-import { RecordItemOrderDrug } from "@/types/recordOrderItem";
-import {
   SuperBatchRequestItem,
   SuperBatchResponseItem,
 } from "@/types/superBatch";
-import {
-  DvdmsLookupDrug,
-  DvdmsLookupGroup,
-  DvdmsLookupSubgroup,
-} from "@/types/dvdms_config";
+import { DvdmsLookupGroup, DvdmsLookupSubgroup } from "@/types/dvdmsLookup";
+import { listAllBatched } from "@/lib/listAllBatched";
+import useDvdmsPermissions from "@/hooks/useDvdmsPermissions";
 import useRecordInwardDeliveries from "@/hooks/useRecordInwardDeliveries";
 
 type RequestOrderShowPageProps = {
@@ -100,8 +94,6 @@ type RequestOrderShowPageProps = {
   requestOrderId: string;
   recordOrderId: string;
 };
-
-const MAX_ITEMS_PER_BATCH = 50;
 
 const DVDMS_SUBMISSION_POLL_INTERVAL_MS = 5_000;
 const DVDMS_SUBMISSION_POLL_WINDOW_MS = 2 * 60 * 1_000;
@@ -112,58 +104,20 @@ const drugsKey = (groupId: number, subgroupId?: number) =>
 const subgroupKey = (groupId: number, subgroupId: number) =>
   `${groupId}:${subgroupId}`;
 
-const listAllRecordOrderProductMappings = async (
+const listAllRecordOrderProductMappings = (
   instituteId: string,
   recordOrderId: string,
-) => {
-  const firstPage = await apis.recordOrderProductMappings.list(
-    instituteId,
-    recordOrderId,
-    { limit: LIST_FETCH_LIMIT, ordering: "-created_date" },
-  );
-
-  const remainingOffsets: number[] = [];
-  for (
-    let offset = LIST_FETCH_LIMIT;
-    offset < firstPage.count;
-    offset += LIST_FETCH_LIMIT
-  ) {
-    remainingOffsets.push(offset);
-  }
-  if (remainingOffsets.length === 0) return firstPage.results;
-
-  const response = await apis.batchRequests.createChunked({
-    requests: remainingOffsets.map((offset) => ({
-      url: apis.recordOrderProductMappings.path(instituteId, recordOrderId),
-      method: HttpMethod.GET,
-      body: { limit: LIST_FETCH_LIMIT, offset, ordering: "-created_date" },
-      reference_id: `product_mappings_${offset}`,
-    })),
+) =>
+  listAllBatched({
+    url: apis.recordOrderProductMappings.path(instituteId, recordOrderId),
+    params: { ordering: "-created_date" },
+    fetchFirstPage: (params) =>
+      apis.recordOrderProductMappings.list(instituteId, recordOrderId, params),
+    getKey: (mapping) =>
+      `${mapping.supply_request.id}:${mapping.product_mapping?.id ?? ""}`,
   });
 
-  return [
-    ...firstPage.results,
-    ...response.results.flatMap(
-      (result) =>
-        (
-          result.data as
-            PaginatedResponse<RecordOrderProductMapping> | undefined
-        )?.results ?? [],
-    ),
-  ];
-};
-
-const SUGGESTION_OPTION_PREFIX = "suggestion:";
-
-const lookupDrugToSelection = (drug: DvdmsLookupDrug): RecordItemOrderDrug => ({
-  id: String(drug.hstnum_item_id),
-  name: drug.hststr_item_name,
-  brand_id: String(drug.hstnum_itembrand_id ?? drug.hstnum_item_id),
-  group_id: String(drug.hstnum_group_id),
-  sub_group_id: String(drug.hstnum_subgroup_id),
-  unit_id: String(drug.gnum_inventory_unitid),
-  drug_category: drug.sstnum_item_cat_no,
-});
+const NO_ITEMS: SupplyRequest[] = [];
 
 /**
  * Every toast about an order failing to reach DVDMS shares this id, so the
@@ -185,8 +139,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   recordOrderId,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
+  const { canUse } = useDvdmsPermissions(facilityId);
 
   const recordBasePath = dvdmsRecordPath(
     facilityId,
@@ -199,21 +155,19 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     "requested-items" | "dvdms-issues" | "order-summary"
   >("requested-items");
 
-  const [tableItems, setTableItems] = useState<SupplyRequest[]>([]);
-  const [selectedDrugs, setSelectedDrugs] = useState<
-    Record<string, RecordItemOrderDrug | undefined>
-  >({});
-  const [selectedGroupBySupplyRequestId, setSelectedGroupBySupplyRequestId] =
-    useState<Record<string, number | undefined>>({});
-  const [
-    selectedSubgroupBySupplyRequestId,
-    setSelectedSubgroupBySupplyRequestId,
-  ] = useState<Record<string, number | undefined>>({});
+  const [selections, setSelections] = useState<Record<string, RowSelection>>(
+    {},
+  );
+  const setSelection = useCallback(
+    (itemId: string, selection: RowSelection) =>
+      setSelections((prev) => ({ ...prev, [itemId]: selection })),
+    [],
+  );
   const [subgroupsByGroupId, setSubgroupsByGroupId] = useState<
     Record<number, DvdmsLookupSubgroup[]>
   >({});
   const [drugsByGroupAndSubgroup, setDrugsByGroupAndSubgroup] = useState<
-    Record<string, DvdmsLookupDrug[]>
+    Record<string, CatalogDrugs>
   >({});
 
   const { data: order, isLoading } = useQuery({
@@ -221,53 +175,23 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     queryFn: () => apis.requestOrders.retrieve(facilityId, requestOrderId),
   });
 
-  const SUPPLY_REQUESTS_PAGE_SIZE = 14;
-
-  const { data: supplyRequestsData, isLoading: isSupplyRequestsLoading } =
-    useQuery({
+  const { data: supplyRequests, isLoading: isSupplyRequestsLoading } = useQuery(
+    {
       queryKey: ["dvdms_supply_requests", requestOrderId],
       queryFn: () =>
-        apis.supplyRequests.list({
-          order: requestOrderId,
-          ordering: "-created_date",
-          limit: SUPPLY_REQUESTS_PAGE_SIZE,
-          offset: 0,
+        listAllBatched({
+          url: apis.supplyRequests.path,
+          params: { order: requestOrderId, ordering: "-created_date" },
+          fetchFirstPage: apis.supplyRequests.list,
+          getKey: (item) => item.id,
         }),
-    });
+    },
+  );
+  const tableItems = supplyRequests ?? NO_ITEMS;
 
-  const [loadedSupplyRequestsCount, setLoadedSupplyRequestsCount] = useState(0);
   const [hasSavedOnce, setHasSavedOnce] = useState(false);
   // Reopens a saved (pending) order's drug mapping before it is sent.
   const [isEditingItems, setIsEditingItems] = useState(false);
-
-  useEffect(() => {
-    setTableItems(supplyRequestsData?.results ?? []);
-    setLoadedSupplyRequestsCount(supplyRequestsData?.results.length ?? 0);
-  }, [supplyRequestsData]);
-
-  const totalSupplyRequestsCount = supplyRequestsData?.count ?? 0;
-  const hasMoreSupplyRequests =
-    loadedSupplyRequestsCount < totalSupplyRequestsCount;
-
-  const loadBalanceSupplyRequestsMutation = useMutation({
-    mutationFn: () =>
-      apis.supplyRequests.list({
-        order: requestOrderId,
-        ordering: "-created_date",
-        limit: SUPPLY_REQUESTS_PAGE_SIZE,
-        offset: loadedSupplyRequestsCount,
-      }),
-    onSuccess: (data) => {
-      setTableItems((prev) => {
-        const existingIds = new Set(prev.map((item) => item.id));
-        const balanceItems = data.results.filter(
-          (item) => !existingIds.has(item.id),
-        );
-        return [...prev, ...balanceItems];
-      });
-      setLoadedSupplyRequestsCount((prev) => prev + data.results.length);
-    },
-  });
 
   const { data: institute, isPending: isInstitutePending } = useQuery({
     queryKey: ["dvdms_institute", facilityId],
@@ -340,21 +264,27 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   const recordItemOrdersQueryKey = [
     "dvdms_record_item_orders",
     institute?.id,
-    recordOrder?.id,
+    recordOrderId,
   ];
 
-  const { data: recordItemOrdersData } = useQuery({
+  const { data: recordItems } = useQuery({
     queryKey: recordItemOrdersQueryKey,
     queryFn: () =>
-      apis.item.list(institute!.id, recordOrder!.id, { limit: 100 }),
-    enabled: !!institute?.id && !!recordOrder?.id,
+      listAllBatched({
+        url: apis.item.path(institute!.id, recordOrderId),
+        params: { ordering: "-created_date" },
+        fetchFirstPage: (params) =>
+          apis.item.list(institute!.id, recordOrderId, params),
+        getKey: (item) => item.id,
+      }),
+    enabled: !!institute?.id,
   });
 
   const { data: productMappings } = useQuery({
-    queryKey: ["dvdms_product_mappings", institute?.id, recordOrder?.id],
+    queryKey: ["dvdms_product_mappings", institute?.id, recordOrderId],
     queryFn: () =>
-      listAllRecordOrderProductMappings(institute!.id, recordOrder!.id),
-    enabled: !!institute?.id && !!recordOrder?.id,
+      listAllRecordOrderProductMappings(institute!.id, recordOrderId),
+    enabled: !!institute?.id,
   });
 
   const isOutwardStatus =
@@ -456,7 +386,23 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     inwardRecords: dvdmsIssues,
     deliveriesByInwardId,
     isLoading: isInwardsLoading,
+    isInwardFetching,
   } = useRecordInwardDeliveries(institute?.id, outward?.id);
+  const issueChangedRecord = dvdmsIssues.find(
+    (issue) => issue.meta?.error?.code === DvdmsErrorCode.issueChanged,
+  );
+  const issueChanged = useIssueChangedStage(
+    issueChangedRecord?.meta?.error,
+    !isInwardFetching,
+  );
+
+  const deliveryOrderIds = [
+    ...new Set(
+      [...deliveriesByInwardId.values()]
+        .flat()
+        .map((delivery) => delivery.delivery_order.id),
+    ),
+  ];
 
   const isIssuesLoading =
     isInstitutePending ||
@@ -470,32 +416,42 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
       const deliveries = deliveriesByInwardId.get(issue.id) ?? [];
       return (
         deliveries.length > 0 &&
-        deliveries.every((delivery) =>
-          isRecordDeliveryReceived(delivery.status),
+        deliveries.every(
+          (delivery) => delivery.status === RecordDeliveryStatus.acknowledged,
         )
       );
     });
 
-  const existingItemBySupplyRequestId = new Map(
-    (recordItemOrdersData?.results ?? []).map((item) => [
-      item.supply_request.id,
-      item,
-    ]),
+  const existingItemBySupplyRequestId = useMemo(
+    () =>
+      new Map(
+        (recordItems ?? []).map((item) => [item.supply_request.id, item]),
+      ),
+    [recordItems],
   );
 
-  const defaultMappingBySupplyRequestId = new Map(
-    (productMappings ?? [])
-      .filter((mapping) => mapping.product_mapping)
-      .map((mapping) => [mapping.supply_request.id, mapping.product_mapping!]),
+  const defaultMappingBySupplyRequestId = useMemo(
+    () =>
+      new Map(
+        (productMappings ?? [])
+          .filter((mapping) => mapping.product_mapping)
+          .map((mapping) => [
+            mapping.supply_request.id,
+            mapping.product_mapping!,
+          ]),
+      ),
+    [productMappings],
   );
 
-  const suggestedDrugBySupplyRequestId = new Map(
-    (productMappings ?? [])
-      .filter((mapping) => mapping.product_mapping)
-      .map((mapping) => [
-        mapping.supply_request.id,
-        mapping.product_mapping!.eaushadhi_drug_details,
-      ]),
+  const suggestedDrugBySupplyRequestId = useMemo(
+    () =>
+      new Map(
+        [...defaultMappingBySupplyRequestId].map(([id, mapping]) => [
+          id,
+          mapping.eaushadhi_drug_details,
+        ]),
+      ),
+    [defaultMappingBySupplyRequestId],
   );
 
   const [lookupGroupsData, setLookupGroupsData] = useState<
@@ -508,9 +464,39 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     Set<number>
   >(new Set());
 
-  const ensureGroupsLoaded = async () => {
-    if (!institute?.id || lookupGroupsData || isLookupGroupsLoading) return;
-    const instituteId = institute.id;
+  const [loadingSubgroupGroupIds, setLoadingSubgroupGroupIds] = useState<
+    Set<number>
+  >(new Set());
+  const [loadingDrugKeys, setLoadingDrugKeys] = useState<Set<string>>(
+    new Set(),
+  );
+
+  // The loaders below are shared by memoised rows, so their identity must not
+  // change; they read what is already loaded through this ref instead.
+  const loadedLookups = useRef({
+    groups: lookupGroupsData,
+    subgroups: subgroupsByGroupId,
+    drugs: drugsByGroupAndSubgroup,
+  });
+  useEffect(() => {
+    loadedLookups.current = {
+      groups: lookupGroupsData,
+      subgroups: subgroupsByGroupId,
+      drugs: drugsByGroupAndSubgroup,
+    };
+  });
+  const inFlightLookups = useRef(new Set<string>());
+  const instituteId = institute?.id;
+
+  const ensureGroupsLoaded = useCallback(async () => {
+    const inFlightKey = "groups";
+    if (
+      !instituteId ||
+      loadedLookups.current.groups ||
+      inFlightLookups.current.has(inFlightKey)
+    )
+      return;
+    inFlightLookups.current.add(inFlightKey);
     setIsLookupGroupsLoading(true);
     setHasLookupGroupsFailed(false);
     try {
@@ -522,85 +508,98 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     } catch {
       setHasLookupGroupsFailed(true);
     } finally {
+      inFlightLookups.current.delete(inFlightKey);
       setIsLookupGroupsLoading(false);
     }
-  };
+  }, [instituteId, queryClient]);
 
-  const [loadingSubgroupGroupIds, setLoadingSubgroupGroupIds] = useState<
-    Set<number>
-  >(new Set());
-  const [loadingDrugKeys, setLoadingDrugKeys] = useState<Set<string>>(
-    new Set(),
-  );
-
-  const ensureSubgroupsLoaded = async (groupId: number) => {
-    if (
-      !institute?.id ||
-      subgroupsByGroupId[groupId] ||
-      loadingSubgroupGroupIds.has(groupId)
-    )
-      return;
-    const instituteId = institute.id;
-    setLoadingSubgroupGroupIds((prev) => new Set(prev).add(groupId));
-    setFailedSubgroupGroupIds((prev) => {
-      if (!prev.has(groupId)) return prev;
-      const next = new Set(prev);
-      next.delete(groupId);
-      return next;
-    });
-    try {
-      const data = await queryClient.fetchQuery({
-        queryKey: ["dvdms_lookup_subgroups", instituteId, groupId],
-        queryFn: () =>
-          apis.institutes.lookupSubgroups(instituteId, String(groupId)),
-      });
-      setSubgroupsByGroupId((prev) => ({ ...prev, [groupId]: data }));
-    } catch {
-      setFailedSubgroupGroupIds((prev) => new Set(prev).add(groupId));
-    } finally {
-      setLoadingSubgroupGroupIds((prev) => {
+  const ensureSubgroupsLoaded = useCallback(
+    async (groupId: number) => {
+      const inFlightKey = `subgroups:${groupId}`;
+      if (
+        !instituteId ||
+        loadedLookups.current.subgroups[groupId] ||
+        inFlightLookups.current.has(inFlightKey)
+      )
+        return;
+      inFlightLookups.current.add(inFlightKey);
+      setLoadingSubgroupGroupIds((prev) => new Set(prev).add(groupId));
+      setFailedSubgroupGroupIds((prev) => {
+        if (!prev.has(groupId)) return prev;
         const next = new Set(prev);
         next.delete(groupId);
         return next;
       });
-    }
-  };
+      try {
+        const data = await queryClient.fetchQuery({
+          queryKey: ["dvdms_lookup_subgroups", instituteId, groupId],
+          queryFn: () =>
+            apis.institutes.lookupSubgroups(instituteId, String(groupId)),
+        });
+        setSubgroupsByGroupId((prev) => ({ ...prev, [groupId]: data }));
+      } catch {
+        setFailedSubgroupGroupIds((prev) => new Set(prev).add(groupId));
+      } finally {
+        inFlightLookups.current.delete(inFlightKey);
+        setLoadingSubgroupGroupIds((prev) => {
+          const next = new Set(prev);
+          next.delete(groupId);
+          return next;
+        });
+      }
+    },
+    [instituteId, queryClient],
+  );
 
-  const ensureDrugsLoaded = async (groupId: number, subgroupId?: number) => {
-    if (!institute?.id) return;
-    const key = drugsKey(groupId, subgroupId);
-    if (drugsByGroupAndSubgroup[key] || loadingDrugKeys.has(key)) return;
-    const instituteId = institute.id;
-    setLoadingDrugKeys((prev) => new Set(prev).add(key));
-    try {
-      const data = await queryClient.fetchQuery({
-        queryKey: ["dvdms_lookup_drugs", instituteId, groupId, subgroupId],
-        queryFn: () =>
-          apis.institutes.lookupDrugs(instituteId, {
-            hstnum_group_id: String(groupId),
-            ...(subgroupId !== undefined
-              ? { hstnum_subgroup_id: String(subgroupId) }
-              : {}),
-          }),
-      });
-      setDrugsByGroupAndSubgroup((prev) => ({ ...prev, [key]: data }));
-    } finally {
-      setLoadingDrugKeys((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-    }
-  };
+  const ensureDrugsLoaded = useCallback(
+    async (groupId: number, subgroupId?: number) => {
+      if (!instituteId) return;
+      const key = drugsKey(groupId, subgroupId);
+      const inFlightKey = `drugs:${key}`;
+      if (
+        loadedLookups.current.drugs[key] ||
+        inFlightLookups.current.has(inFlightKey)
+      )
+        return;
+      inFlightLookups.current.add(inFlightKey);
+      setLoadingDrugKeys((prev) => new Set(prev).add(key));
+      try {
+        const data = await queryClient.fetchQuery({
+          queryKey: ["dvdms_lookup_drugs", instituteId, groupId, subgroupId],
+          queryFn: () =>
+            apis.institutes.lookupDrugs(instituteId, {
+              hstnum_group_id: String(groupId),
+              ...(subgroupId !== undefined
+                ? { hstnum_subgroup_id: String(subgroupId) }
+                : {}),
+            }),
+        });
+        setDrugsByGroupAndSubgroup((prev) => ({
+          ...prev,
+          [key]: toCatalogDrugs(data),
+        }));
+      } finally {
+        inFlightLookups.current.delete(inFlightKey);
+        setLoadingDrugKeys((prev) => {
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+      }
+    },
+    [instituteId, queryClient],
+  );
 
   const drugsNeedingLookupNames = useMemo(
     () => [
-      ...(recordItemOrdersData?.results ?? []).map((item) => item.drug),
-      ...(productMappings ?? [])
-        .map((mapping) => mapping.product_mapping?.eaushadhi_drug_details)
-        .filter((drug): drug is RecordItemOrderDrug => !!drug),
+      ...(recordItems ?? []).map((item) => item.drug),
+      ...(productMappings ?? []).flatMap((mapping) =>
+        mapping.product_mapping
+          ? [mapping.product_mapping.eaushadhi_drug_details]
+          : [],
+      ),
     ],
-    [recordItemOrdersData, productMappings],
+    [recordItems, productMappings],
   );
 
   const hasGroupIdsNeedingNames = useMemo(
@@ -626,11 +625,19 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
 
   useEffect(() => {
     if (!institute?.id) return;
-    if (hasGroupIdsNeedingNames) ensureGroupsLoaded();
+    if (hasGroupIdsNeedingNames || recordOrder?.status === "draft")
+      ensureGroupsLoaded();
     groupIdsNeedingSubgroupNames.forEach((groupId) =>
       ensureSubgroupsLoaded(groupId),
     );
-  }, [institute?.id, hasGroupIdsNeedingNames, groupIdsNeedingSubgroupNames]);
+  }, [
+    institute?.id,
+    hasGroupIdsNeedingNames,
+    recordOrder?.status,
+    groupIdsNeedingSubgroupNames,
+    ensureGroupsLoaded,
+    ensureSubgroupsLoaded,
+  ]);
 
   const groupNameById = useMemo(() => {
     const names = new Map<number, string>();
@@ -653,12 +660,26 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     return names;
   }, [subgroupsByGroupId]);
 
-  const groupLabel = (groupId: number) =>
-    groupNameById.get(groupId) ?? String(groupId);
+  const baseGroupOptions = useMemo(
+    () =>
+      (lookupGroupsData ?? []).map((group) => ({
+        label: group.hststrGroupName,
+        value: String(group.hstnumGroupId),
+      })),
+    [lookupGroupsData],
+  );
 
-  const subgroupLabel = (groupId: number, subgroupId: number) =>
-    subgroupNameById.get(subgroupKey(groupId, subgroupId)) ??
-    String(subgroupId);
+  const groupLabel = useCallback(
+    (groupId: number) => groupNameById.get(groupId) ?? String(groupId),
+    [groupNameById],
+  );
+
+  const subgroupLabel = useCallback(
+    (groupId: number, subgroupId: number) =>
+      subgroupNameById.get(subgroupKey(groupId, subgroupId)) ??
+      String(subgroupId),
+    [subgroupNameById],
+  );
 
   const isLookupNamesLoading =
     (hasGroupIdsNeedingNames && !lookupGroupsData && !hasLookupGroupsFailed) ||
@@ -668,63 +689,36 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     );
 
   const isRequestedItemsLoading =
+    isSupplyRequestsLoading ||
     isInstitutePending ||
     (isRecordOrderEnabled && isRecordOrderPending) ||
-    (!!institute?.id &&
-      !!recordOrder?.id &&
-      (!recordItemOrdersData || !productMappings)) ||
+    (!!institute?.id && (!recordItems || !productMappings)) ||
     isLookupNamesLoading;
 
   useEffect(() => {
-    setSelectedDrugs((prev) => {
-      let changed = false;
-      const next = { ...prev };
+    setSelections((prev) => {
+      let next = prev;
       tableItems.forEach((item) => {
-        if (next[item.id]) return;
-        const drug =
-          existingItemBySupplyRequestId.get(item.id)?.drug ??
-          suggestedDrugBySupplyRequestId.get(item.id);
-        if (drug) {
-          next[item.id] = drug;
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-    setSelectedGroupBySupplyRequestId((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      tableItems.forEach((item) => {
-        if (next[item.id] !== undefined) return;
+        const current = prev[item.id];
         const drug =
           existingItemBySupplyRequestId.get(item.id)?.drug ??
           suggestedDrugBySupplyRequestId.get(item.id);
         const groupId = parseLookupId(drug?.group_id);
-        if (groupId !== undefined) {
-          next[item.id] = groupId;
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-    setSelectedSubgroupBySupplyRequestId((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      tableItems.forEach((item) => {
-        if (next[item.id] !== undefined) return;
-        const drug =
-          existingItemBySupplyRequestId.get(item.id)?.drug ??
-          suggestedDrugBySupplyRequestId.get(item.id);
         const subgroupId = parseLookupId(drug?.sub_group_id);
-        if (subgroupId !== undefined) {
-          next[item.id] = subgroupId;
-          changed = true;
-        }
+        const patch: RowSelection = {};
+        if (!current?.drug && drug) patch.drug = drug;
+        if (current?.groupId === undefined && groupId !== undefined)
+          patch.groupId = groupId;
+        if (current?.subgroupId === undefined && subgroupId !== undefined)
+          patch.subgroupId = subgroupId;
+        if (Object.keys(patch).length === 0) return;
+        if (next === prev) next = { ...prev };
+        next[item.id] = { ...current, ...patch };
       });
-      return changed ? next : prev;
+      return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tableItems, recordItemOrdersData, productMappings]);
+  }, [tableItems, recordItems, productMappings]);
 
   const isSavingItemsRef = useRef(false);
 
@@ -739,7 +733,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
       const itemRequests: SuperBatchRequestItem[] = tableItems
         .filter(
           (item) =>
-            selectedDrugs[item.id] &&
+            selections[item.id]?.drug &&
             !existingItemBySupplyRequestId.has(item.id),
         )
         .map((item) => ({
@@ -747,14 +741,14 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
           method: HttpMethod.POST,
           body: {
             supply_request: item.id,
-            drug_id: selectedDrugs[item.id]!.id,
+            drug_id: selections[item.id]!.drug!.id,
           },
           reference_id: `item-${item.id}`,
         }));
 
       tableItems.forEach((item) => {
         const existingItem = existingItemBySupplyRequestId.get(item.id);
-        const drug = selectedDrugs[item.id];
+        const drug = selections[item.id]?.drug;
         if (!existingItem || !drug || existingItem.drug?.id === drug.id) return;
         itemRequests.push({
           url: `${apis.item.path(instituteId, recordOrderId)}${existingItem.id}/`,
@@ -764,10 +758,12 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         });
       });
 
-      const itemBatches = chunk(itemRequests, MAX_ITEMS_PER_BATCH);
-      await Promise.all(
-        itemBatches.map((requests) => apis.superBatch.create({ requests })),
-      );
+      for (const requests of chunk(
+        itemRequests,
+        MAX_REQUESTS_PER_SUPER_BATCH,
+      )) {
+        await apis.superBatch.create({ requests });
+      }
 
       if (recordOrder.status !== "draft") return;
       return apis.recordOrders.update(instituteId, recordOrderId, {
@@ -797,6 +793,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         failedItem?.data as { error?: string } | undefined
       )?.error;
       toast.error(failedItemMessage || error?.message || t("save_failed"));
+      queryClient.invalidateQueries({ queryKey: recordItemOrdersQueryKey });
     },
   });
 
@@ -947,6 +944,9 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         queryKey: ["dvdms_record_delivery_detail"],
       });
       queryClient.invalidateQueries({
+        queryKey: ["dvdms_record_inward_detail"],
+      });
+      queryClient.invalidateQueries({
         queryKey: ["dvdms_record_order_status", institute?.id, requestOrderId],
       });
     },
@@ -987,11 +987,13 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     saveItemsMutation.mutate();
   };
 
-  const hasUnselectedDrug = tableItems.some((item) => !selectedDrugs[item.id]);
+  const hasUnselectedDrug = tableItems.some(
+    (item) => !selections[item.id]?.drug,
+  );
 
-  if (isLoading || isSupplyRequestsLoading) {
+  if (isLoading) {
     return (
-      <div className="md:px-6 py-0 space-y-4 min-w-0">
+      <div className="md:px-6 py-4 space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-4 min-w-0">
             <Skeleton className="size-9 shrink-0 rounded-md" />
@@ -1043,8 +1045,6 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   const recordOrderStatus = recordOrder?.status;
   const isDraftStatus = recordOrderStatus === "draft";
   const isViewOnlyStatus = !isDraftStatus && !isEditingItems;
-  const isApprovable =
-    recordOrderStatus === "draft" || recordOrderStatus === "pending";
   const isPendingStatus = recordOrderStatus === "pending";
   const isFailedStatus = displayStatus === "failed";
 
@@ -1059,7 +1059,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     ].includes(recordOrderStatus);
 
   return (
-    <div className="md:px-6 py-0 space-y-4 min-w-0">
+    <div className="md:px-6 py-4 space-y-4 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-4 min-w-0">
           <BackButton
@@ -1081,7 +1081,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
               </span>{" "}
               {t("to")}{" "}
               <span className="font-semibold text-gray-700">
-                {order.destination?.name || t("destination")}
+                {order.destination.name}
               </span>
             </p>
           </div>
@@ -1096,6 +1096,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                   facilityId,
                   locationId,
                   requestOrderId,
+                  "summary",
                 ),
               )
             }
@@ -1116,7 +1117,11 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                         toast.error(t("eaushadhi_status_sync_failed")),
                     })
               }
-              disabled={fetchInwardsMutation.isPending || isRefreshingInwards}
+              disabled={
+                !canUse ||
+                fetchInwardsMutation.isPending ||
+                isRefreshingInwards
+              }
             >
               <RefreshCw
                 className={cn(
@@ -1137,9 +1142,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
               {completeRecordOrderMutation.isPending && (
                 <Loader2Icon className="size-4 animate-spin" />
               )}
-              {completeRecordOrderMutation.isPending
-                ? t("saving")
-                : t("mark_as_completed")}
+              {t("mark_as_completed")}
               <ShortcutBadge actionId="mark-as" />
             </Button>
           )}
@@ -1166,7 +1169,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
             <Button
               type="button"
               onClick={() => retryRecordOrderMutation.mutate()}
-              disabled={retryRecordOrderMutation.isPending}
+              disabled={!canUse || retryRecordOrderMutation.isPending}
             >
               {retryRecordOrderMutation.isPending && (
                 <Loader2Icon className="size-4 animate-spin" />
@@ -1221,7 +1224,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                 {t("deliver_to")}
               </label>
               <div className="text-lg font-semibold text-gray-950 wrap-break-word">
-                {order.destination?.name ?? "—"}
+                {order.destination.name}
               </div>
             </div>
 
@@ -1264,7 +1267,11 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                 {t("items")}
               </label>
               <div className="text-lg font-semibold text-gray-950 wrap-break-word">
-                {totalSupplyRequestsCount} {t("items")}
+                {isSupplyRequestsLoading ? (
+                  <Skeleton className="h-7 w-20" />
+                ) : (
+                  `${tableItems.length} ${t("items")}`
+                )}
               </div>
             </div>
 
@@ -1346,750 +1353,242 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
         </CardContent>
       </Card>
 
-      <div className="mt-2 pb-4">
+      <div className="pb-4">
         <NavTabs
+          className="w-full mt-2"
+          tabContentClassName="mt-2"
           tabs={{
             "requested-items": {
               label: t("requested_items"),
+              keepMounted: true,
               component: (
-                <Card className="border-none rounded-lg">
-                  <CardContent className="space-y-4 p-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-gray-950">
-                        {t("drug_list_mapping")}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t("drug_list_mapping_description")}
-                      </p>
-                    </div>
+                <div className="section space-y-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-950">
+                      {t("drug_list_mapping")}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {t("drug_list_mapping_description")}
+                    </p>
+                  </div>
 
-                    <div className="space-y-4">
-                      {isRequestedItemsLoading ? (
-                        <TableSkeleton count={5} />
-                      ) : tableItems.length > 0 ? (
-                        <>
-                          <Table
-                            className={cn(
-                              "min-w-[44rem]",
-                              !isViewOnlyStatus && "table-fixed",
-                            )}
-                          >
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead rowSpan={2} className="w-[22%]">
-                                  {t("product")}
-                                </TableHead>
-                                <TableHead rowSpan={2} className="w-[15%]">
-                                  {t("category")}
-                                </TableHead>
-                                <TableHead rowSpan={2} className="w-[12%]">
-                                  {t("qty")}
-                                </TableHead>
-                                <TableHead
-                                  colSpan={3}
-                                  className="w-[51%] text-center border-b"
-                                >
-                                  {t("dvdms_drug_details")}
-                                </TableHead>
-                              </TableRow>
-                              <TableRow>
-                                <TableHead className="w-[17%]">
-                                  {t("group")}
-                                  {!isViewOnlyStatus && (
-                                    <span className="text-red-500">*</span>
-                                  )}
-                                </TableHead>
-                                <TableHead className="w-[17%]">
-                                  {t("subgroup")}
-                                </TableHead>
-                                <TableHead className="w-[17%]">
-                                  {t("drug_name")}
-                                  {!isViewOnlyStatus && (
-                                    <span className="text-red-500">*</span>
-                                  )}
-                                </TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {tableItems.map((item) => {
-                                const selectedDrugId =
-                                  selectedDrugs[item.id]?.id ?? "";
-                                const readOnlyDrug =
-                                  existingItemBySupplyRequestId.get(item.id)
-                                    ?.drug ?? selectedDrugs[item.id];
-                                const readOnlyGroupId = parseLookupId(
-                                  readOnlyDrug?.group_id,
-                                );
-                                const readOnlySubgroupId = parseLookupId(
-                                  readOnlyDrug?.sub_group_id,
-                                );
-
-                                const selectedGroupId =
-                                  selectedGroupBySupplyRequestId[item.id];
-                                const selectedSubgroupId =
-                                  selectedSubgroupBySupplyRequestId[item.id];
-                                const subgroupOptions =
-                                  selectedGroupId !== undefined
-                                    ? (subgroupsByGroupId[selectedGroupId] ??
-                                      [])
-                                    : [];
-                                const isSubgroupsLoading =
-                                  selectedGroupId !== undefined &&
-                                  loadingSubgroupGroupIds.has(selectedGroupId);
-                                const drugsCacheKey =
-                                  selectedGroupId !== undefined
-                                    ? drugsKey(
-                                        selectedGroupId,
-                                        selectedSubgroupId,
-                                      )
-                                    : undefined;
-                                const catalogDrugOptions =
-                                  drugsCacheKey !== undefined
-                                    ? (drugsByGroupAndSubgroup[drugsCacheKey] ??
-                                      [])
-                                    : [];
-                                const isDrugsLoading =
-                                  drugsCacheKey !== undefined &&
-                                  loadingDrugKeys.has(drugsCacheKey);
-
-                                const defaultMapping =
-                                  defaultMappingBySupplyRequestId.get(item.id);
-
-                                const mappingSources: {
-                                  mapping: ProductMapping;
-                                  heading: string;
-                                }[] = defaultMapping
-                                  ? [
-                                      {
-                                        mapping: defaultMapping,
-                                        heading: t("default_mapping"),
-                                      },
-                                    ]
-                                  : [];
-                                const suggestionOption = (
-                                  source: (typeof mappingSources)[number],
-                                  label: string,
-                                ) => ({
-                                  label,
-                                  value: `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}`,
-                                  group: source.heading,
-                                });
-
-                                const suggestionFromOptionValue = (
-                                  value: string,
-                                ) =>
-                                  value.startsWith(SUGGESTION_OPTION_PREFIX)
-                                    ? mappingSources.find(
-                                        (source) =>
-                                          `${SUGGESTION_OPTION_PREFIX}${source.mapping.id}` ===
-                                          value,
-                                      )?.mapping
-                                    : undefined;
-
-                                const appliedSuggestion = selectedDrugId
-                                  ? mappingSources.find(
-                                      (source) =>
-                                        source.mapping.eaushadhi_drug_details
-                                          .id === selectedDrugId,
-                                    )?.mapping
-                                  : undefined;
-                                const appliedSuggestionOptionValue =
-                                  appliedSuggestion &&
-                                  `${SUGGESTION_OPTION_PREFIX}${appliedSuggestion.id}`;
-
-                                const applySuggestion = (
-                                  mapping: ProductMapping,
-                                ) => {
-                                  const drug = mapping.eaushadhi_drug_details;
-                                  const groupId = parseLookupId(drug.group_id);
-                                  const subgroupId = parseLookupId(
-                                    drug.sub_group_id,
-                                  );
-                                  setSelectedGroupBySupplyRequestId((prev) => ({
-                                    ...prev,
-                                    [item.id]: groupId,
-                                  }));
-                                  setSelectedSubgroupBySupplyRequestId(
-                                    (prev) => ({
-                                      ...prev,
-                                      [item.id]: subgroupId,
-                                    }),
-                                  );
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: drug,
-                                  }));
-                                  if (groupId !== undefined) {
-                                    ensureSubgroupsLoaded(groupId);
-                                    ensureDrugsLoaded(groupId, subgroupId);
-                                  }
-                                };
-
-                                const groupAutocompleteOptions = [
-                                  ...mappingSources
-                                    .map((source) => {
-                                      const groupId = parseLookupId(
-                                        source.mapping.eaushadhi_drug_details
-                                          .group_id,
-                                      );
-                                      return groupId === undefined
-                                        ? undefined
-                                        : suggestionOption(
-                                            source,
-                                            groupLabel(groupId),
-                                          );
-                                    })
-                                    .filter((option) => !!option),
-                                  ...(lookupGroupsData ?? []).map((group) => ({
-                                    label: group.hststrGroupName,
-                                    value: String(group.hstnumGroupId),
-                                    group: t("dvdms_groups"),
-                                  })),
-                                ];
-                                if (
-                                  selectedGroupId !== undefined &&
-                                  !groupAutocompleteOptions.some(
-                                    (option) =>
-                                      option.value === String(selectedGroupId),
-                                  )
-                                ) {
-                                  groupAutocompleteOptions.push({
-                                    label: groupLabel(selectedGroupId),
-                                    value: String(selectedGroupId),
-                                    group: t("dvdms_groups"),
-                                  });
-                                }
-
-                                const subgroupAutocompleteOptions = [
-                                  ...mappingSources
-                                    .map((source) => {
-                                      const drug =
-                                        source.mapping.eaushadhi_drug_details;
-                                      const groupId = parseLookupId(
-                                        drug.group_id,
-                                      );
-                                      const subgroupId = parseLookupId(
-                                        drug.sub_group_id,
-                                      );
-                                      return groupId === undefined ||
-                                        subgroupId === undefined
-                                        ? undefined
-                                        : suggestionOption(
-                                            source,
-                                            subgroupLabel(groupId, subgroupId),
-                                          );
-                                    })
-                                    .filter((option) => !!option),
-                                  ...subgroupOptions.map((subgroup) => ({
-                                    label: subgroup.hststrSubgroupName,
-                                    value: String(subgroup.hstnumSubgroupId),
-                                    group: t("dvdms_subgroups"),
-                                  })),
-                                ];
-                                if (
-                                  selectedSubgroupId !== undefined &&
-                                  !subgroupAutocompleteOptions.some(
-                                    (option) =>
-                                      option.value ===
-                                      String(selectedSubgroupId),
-                                  )
-                                ) {
-                                  subgroupAutocompleteOptions.push({
-                                    label:
-                                      selectedGroupId !== undefined
-                                        ? subgroupLabel(
-                                            selectedGroupId,
-                                            selectedSubgroupId,
-                                          )
-                                        : String(selectedSubgroupId),
-                                    value: String(selectedSubgroupId),
-                                    group: t("dvdms_subgroups"),
-                                  });
-                                }
-
-                                const drugAutocompleteOptions = [
-                                  ...mappingSources.map((source) =>
-                                    suggestionOption(
-                                      source,
-                                      source.mapping.eaushadhi_drug_details
-                                        .name,
-                                    ),
-                                  ),
-                                  ...catalogDrugOptions.map((drug) => ({
-                                    label: drug.hststr_item_name,
-                                    value: String(drug.hstnum_item_id),
-                                    group: t("dvdms_drugs"),
-                                  })),
-                                ];
-                                if (
-                                  selectedDrugId &&
-                                  !drugAutocompleteOptions.some(
-                                    (option) => option.value === selectedDrugId,
-                                  )
-                                ) {
-                                  drugAutocompleteOptions.push({
-                                    label:
-                                      selectedDrugs[item.id]?.name ??
-                                      selectedDrugId,
-                                    value: selectedDrugId,
-                                    group: t("dvdms_drugs"),
-                                  });
-                                }
-
-                                const handleGroupChange = (value: string) => {
-                                  const suggestion =
-                                    suggestionFromOptionValue(value);
-                                  if (suggestion) {
-                                    applySuggestion(suggestion);
-                                    return;
-                                  }
-                                  const groupId = value
-                                    ? Number(value)
-                                    : undefined;
-                                  setSelectedGroupBySupplyRequestId((prev) => ({
-                                    ...prev,
-                                    [item.id]: groupId,
-                                  }));
-                                  setSelectedSubgroupBySupplyRequestId(
-                                    (prev) => ({
-                                      ...prev,
-                                      [item.id]: undefined,
-                                    }),
-                                  );
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: undefined,
-                                  }));
-                                  if (groupId !== undefined)
-                                    ensureSubgroupsLoaded(groupId);
-                                };
-
-                                const handleSubgroupChange = (
-                                  value: string,
-                                ) => {
-                                  const suggestion =
-                                    suggestionFromOptionValue(value);
-                                  if (suggestion) {
-                                    applySuggestion(suggestion);
-                                    return;
-                                  }
-                                  if (selectedGroupId === undefined) return;
-                                  const subgroupId = value
-                                    ? Number(value)
-                                    : undefined;
-                                  setSelectedSubgroupBySupplyRequestId(
-                                    (prev) => ({
-                                      ...prev,
-                                      [item.id]: subgroupId,
-                                    }),
-                                  );
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: undefined,
-                                  }));
-                                  ensureDrugsLoaded(
-                                    selectedGroupId,
-                                    subgroupId,
-                                  );
-                                };
-
-                                const handleCatalogDrugChange = (
-                                  value: string,
-                                ) => {
-                                  if (!value) {
-                                    setSelectedDrugs((prev) => ({
-                                      ...prev,
-                                      [item.id]: undefined,
-                                    }));
-                                    return;
-                                  }
-                                  const suggestion =
-                                    suggestionFromOptionValue(value);
-                                  if (suggestion) {
-                                    applySuggestion(suggestion);
-                                    return;
-                                  }
-                                  const drug = catalogDrugOptions.find(
-                                    (option) =>
-                                      String(option.hstnum_item_id) === value,
-                                  );
-                                  if (!drug) return;
-                                  setSelectedDrugs((prev) => ({
-                                    ...prev,
-                                    [item.id]: lookupDrugToSelection(drug),
-                                  }));
-                                };
-
-                                return (
-                                  <TableRow key={item.id}>
-                                    <TableCell className="align-top whitespace-normal break-words">
-                                      <div className="text-xs text-gray-500 mb-3">
-                                        {" "}
-                                      </div>
-                                      {item.item.name}
-                                      <div className="text-xs text-gray-500 mt-1">
-                                        {" "}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="align-top whitespace-normal break-words">
-                                      <div className="text-xs text-gray-500 mb-3">
-                                        {" "}
-                                      </div>
-                                      {item.item.category?.title ?? "—"}
-                                      <div className="text-xs text-gray-500 mt-1">
-                                        {" "}
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="align-top whitespace-normal">
-                                      <div className="text-xs text-gray-500 mb-3">
-                                        {" "}
-                                      </div>
-                                      <span className="whitespace-nowrap">
-                                        {formatQuantity(item.quantity)}
-                                      </span>{" "}
-                                      <span className="break-words">
-                                        {item.item.base_unit?.display}
-                                      </span>
-                                      <div className="text-xs text-gray-500 mt-1">
-                                        {" "}
-                                      </div>
-                                    </TableCell>
-                                    {isViewOnlyStatus ? (
-                                      <>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="whitespace-normal break-words">
-                                            {readOnlyGroupId !== undefined
-                                              ? groupLabel(readOnlyGroupId)
-                                              : formatLookupId(
-                                                  readOnlyDrug?.group_id,
-                                                )}
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {readOnlyGroupId !== undefined
-                                              ? `${t("group_id")}: ${readOnlyGroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          {/* DVDMS sends "0" for no subgroup. */}
-                                          <div className="whitespace-normal break-words">
-                                            {readOnlyGroupId !== undefined &&
-                                            readOnlySubgroupId !== undefined
-                                              ? subgroupLabel(
-                                                  readOnlyGroupId,
-                                                  readOnlySubgroupId,
-                                                )
-                                              : "—"}
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {readOnlySubgroupId !== undefined
-                                              ? `${t("sub_group_id")}: ${readOnlySubgroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div
-                                            className="whitespace-normal break-words"
-                                            title={readOnlyDrug?.name}
-                                          >
-                                            {readOnlyDrug?.name ?? "—"}
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {readOnlyDrug
-                                              ? `${t("drug_id")}: ${readOnlyDrug.id}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="w-full min-w-0">
-                                            <Autocomplete
-                                              className="h-8 w-full"
-                                              value={
-                                                selectedGroupId !== undefined
-                                                  ? String(selectedGroupId)
-                                                  : ""
-                                              }
-                                              selectedOptionValue={
-                                                appliedSuggestionOptionValue
-                                              }
-                                              onChange={handleGroupChange}
-                                              onOpenChange={(open) => {
-                                                if (open) ensureGroupsLoaded();
-                                              }}
-                                              isLoading={isLookupGroupsLoading}
-                                              disabled={!institute?.id}
-                                              placeholder="—"
-                                              inputPlaceholder={t(
-                                                "search_group",
-                                              )}
-                                              noOptionsMessage={t(
-                                                "no_groups_found",
-                                              )}
-                                              options={groupAutocompleteOptions}
-                                            />
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {selectedGroupId !== undefined
-                                              ? `${t("group_id")}: ${selectedGroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="w-full min-w-0">
-                                            <Autocomplete
-                                              className="h-8 w-full"
-                                              value={
-                                                selectedSubgroupId !== undefined
-                                                  ? String(selectedSubgroupId)
-                                                  : ""
-                                              }
-                                              selectedOptionValue={
-                                                appliedSuggestionOptionValue
-                                              }
-                                              onChange={handleSubgroupChange}
-                                              onOpenChange={(open) => {
-                                                if (
-                                                  open &&
-                                                  selectedGroupId !== undefined
-                                                )
-                                                  ensureSubgroupsLoaded(
-                                                    selectedGroupId,
-                                                  );
-                                              }}
-                                              isLoading={isSubgroupsLoading}
-                                              disabled={
-                                                selectedGroupId === undefined
-                                              }
-                                              placeholder="—"
-                                              inputPlaceholder={t(
-                                                "search_subgroup",
-                                              )}
-                                              noOptionsMessage={t(
-                                                "no_subgroups_found",
-                                              )}
-                                              options={
-                                                subgroupAutocompleteOptions
-                                              }
-                                            />
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {selectedSubgroupId !== undefined
-                                              ? `${t("sub_group_id")}: ${selectedSubgroupId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                        <TableCell className="align-top">
-                                          <div className="text-xs text-gray-500 mb-3">
-                                            {" "}
-                                          </div>
-                                          <div className="w-full min-w-0">
-                                            <Autocomplete
-                                              className="h-8 w-full"
-                                              value={selectedDrugId}
-                                              selectedOptionValue={
-                                                appliedSuggestionOptionValue
-                                              }
-                                              onChange={handleCatalogDrugChange}
-                                              onOpenChange={(open) => {
-                                                if (
-                                                  open &&
-                                                  selectedGroupId !== undefined
-                                                )
-                                                  ensureDrugsLoaded(
-                                                    selectedGroupId,
-                                                    selectedSubgroupId,
-                                                  );
-                                              }}
-                                              isLoading={isDrugsLoading}
-                                              disabled={
-                                                selectedGroupId === undefined
-                                              }
-                                              placeholder="—"
-                                              inputPlaceholder={t(
-                                                "search_drug",
-                                              )}
-                                              noOptionsMessage={t(
-                                                "no_drugs_found",
-                                              )}
-                                              options={drugAutocompleteOptions}
-                                            />
-                                          </div>
-                                          <div className="text-xs text-gray-500 mt-1">
-                                            {selectedDrugId
-                                              ? `${t("drug_id")}: ${selectedDrugId}`
-                                              : " "}
-                                          </div>
-                                        </TableCell>
-                                      </>
-                                    )}
-                                  </TableRow>
-                                );
-                              })}
-                            </TableBody>
-                          </Table>
-
-                          {((isDraftStatus && !hasSavedOnce) ||
-                            isEditingItems) && (
-                            <div className="flex justify-end">
-                              <Button
-                                type="button"
-                                onClick={() =>
-                                  handleSupplyDeliveryAction("save")
-                                }
-                                disabled={
-                                  saveItemsMutation.isPending ||
-                                  hasUnselectedDrug
-                                }
-                              >
-                                {t("save")}
-                                <ShortcutBadge actionId="submit-action" />
-                              </Button>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <EmptyState
-                          title={t("no_items_found")}
-                          icon={<Box className="text-primary size-6" />}
-                        />
-                      )}
-
-                      {isApprovable &&
-                        hasSavedOnce &&
-                        hasMoreSupplyRequests && (
-                          <div className="flex justify-center">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() =>
-                                loadBalanceSupplyRequestsMutation.mutate()
-                              }
-                              disabled={
-                                loadBalanceSupplyRequestsMutation.isPending
-                              }
-                            >
-                              {t("show_balance_products")}
-                            </Button>
-                          </div>
+                  {isRequestedItemsLoading ? (
+                    <TableSkeleton count={5} />
+                  ) : tableItems.length > 0 ? (
+                    <>
+                      <Table
+                        columnBorders
+                        className={cn(
+                          "min-w-[44rem]",
+                          !isViewOnlyStatus && "table-fixed",
                         )}
-
-                      {isPendingStatus && !isEditingItems && (
-                        <div className="flex flex-col sm:flex-row gap-3 justify-between bg-white p-4 sm:items-center border border-gray-200 rounded-md">
-                          <div className="flex flex-col gap-2">
-                            <p className="font-bold">
-                              {t("confirm_and_send_to_dvdms")}
-                            </p>
-                            <span className="text-sm text-gray-500">
-                              {t("confirm_and_send_to_dvdms_description")}
-                            </span>
-                          </div>
-                          <div className="flex flex-col-reverse sm:flex-row gap-2 shrink-0">
-                            <Button
-                              type="button"
-                              className="w-full sm:w-auto"
-                              onClick={() =>
-                                approveRecordOrderMutation.mutate()
-                              }
-                              disabled={
-                                !recordItemOrdersData ||
-                                !recordItemOrdersData?.results?.length ||
-                                approveRecordOrderMutation.isPending
-                              }
+                      >
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead rowSpan={2} className="w-[22%]">
+                              {t("product")}
+                            </TableHead>
+                            <TableHead rowSpan={2} className="w-[15%]">
+                              {t("category")}
+                            </TableHead>
+                            <TableHead rowSpan={2} className="w-[12%]">
+                              {t("qty")}
+                            </TableHead>
+                            <TableHead
+                              colSpan={3}
+                              className="w-[51%] text-center border-b"
                             >
-                              {t("send_order_to_dvdms")}
-                              <ShortcutBadge actionId="link-order-eaushadhi" />
-                            </Button>
-                          </div>
+                              {t("dvdms_drug_details")}
+                            </TableHead>
+                          </TableRow>
+                          <TableRow>
+                            <TableHead className="w-[17%]">
+                              {t("group")}
+                              {!isViewOnlyStatus && (
+                                <span className="text-red-500">*</span>
+                              )}
+                            </TableHead>
+                            <TableHead className="w-[17%]">
+                              {t("subgroup")}
+                            </TableHead>
+                            <TableHead className="w-[17%]">
+                              {t("drug_name")}
+                              {!isViewOnlyStatus && (
+                                <span className="text-red-500">*</span>
+                              )}
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {tableItems.map((item) => {
+                            const selection = selections[item.id];
+                            const groupId = selection?.groupId;
+                            const drugsCacheKey =
+                              groupId !== undefined
+                                ? drugsKey(groupId, selection?.subgroupId)
+                                : undefined;
+                            return (
+                              <RequestedItemRow
+                                key={item.id}
+                                item={item}
+                                isViewOnly={isViewOnlyStatus}
+                                instituteReady={!!institute?.id}
+                                selection={selection}
+                                existingDrug={
+                                  existingItemBySupplyRequestId.get(item.id)
+                                    ?.drug
+                                }
+                                defaultMapping={defaultMappingBySupplyRequestId.get(
+                                  item.id,
+                                )}
+                                baseGroupOptions={baseGroupOptions}
+                                subgroups={
+                                  groupId !== undefined
+                                    ? subgroupsByGroupId[groupId]
+                                    : undefined
+                                }
+                                catalog={
+                                  drugsCacheKey !== undefined
+                                    ? drugsByGroupAndSubgroup[drugsCacheKey]
+                                    : undefined
+                                }
+                                isGroupsLoading={isLookupGroupsLoading}
+                                isSubgroupsLoading={
+                                  groupId !== undefined &&
+                                  loadingSubgroupGroupIds.has(groupId)
+                                }
+                                isDrugsLoading={
+                                  drugsCacheKey !== undefined &&
+                                  loadingDrugKeys.has(drugsCacheKey)
+                                }
+                                groupLabel={groupLabel}
+                                subgroupLabel={subgroupLabel}
+                                onSelectionChange={setSelection}
+                                ensureGroupsLoaded={ensureGroupsLoaded}
+                                ensureSubgroupsLoaded={ensureSubgroupsLoaded}
+                                ensureDrugsLoaded={ensureDrugsLoaded}
+                              />
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+
+                      {((isDraftStatus && !hasSavedOnce) || isEditingItems) && (
+                        <div className="flex justify-end">
+                          <Button
+                            type="button"
+                            onClick={() => handleSupplyDeliveryAction("save")}
+                            disabled={
+                              saveItemsMutation.isPending || hasUnselectedDrug
+                            }
+                          >
+                            {t("save")}
+                            <ShortcutBadge actionId="submit-action" />
+                          </Button>
                         </div>
                       )}
+                    </>
+                  ) : (
+                    <EmptyState
+                      title={t("no_items_found")}
+                      icon={<Box className="text-primary size-6" />}
+                    />
+                  )}
+
+                  {isPendingStatus && !isEditingItems && (
+                    <div className="flex flex-col sm:flex-row gap-3 justify-between bg-white p-4 sm:items-center border border-gray-200 rounded-md">
+                      <div className="flex flex-col gap-2">
+                        <p className="font-bold">
+                          {t("confirm_and_send_to_dvdms")}
+                        </p>
+                        <span className="text-sm text-gray-500">
+                          {t("confirm_and_send_to_dvdms_description")}
+                        </span>
+                      </div>
+                      <div className="flex flex-col-reverse sm:flex-row gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          className="w-full sm:w-auto"
+                          onClick={() => approveRecordOrderMutation.mutate()}
+                          disabled={
+                            !canUse ||
+                            !supplyRequests ||
+                            !recordItems ||
+                            recordItems.length === 0 ||
+                            recordItems.length < tableItems.length ||
+                            approveRecordOrderMutation.isPending
+                          }
+                        >
+                          {t("send_order_to_dvdms")}
+                          <ShortcutBadge actionId="link-order-eaushadhi" />
+                        </Button>
+                      </div>
                     </div>
-                  </CardContent>
-                </Card>
+                  )}
+                </div>
               ),
             },
             "dvdms-issues": {
               label: t("issues_from_eaushadhi"),
               component: (
-                <Card className="border-none rounded-lg">
-                  <CardContent className="space-y-4 p-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-gray-950">
-                        {t("issues_from_eaushadhi")}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t("issues_from_eaushadhi_description")}
-                      </p>
-                    </div>
+                <div className="section space-y-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-950">
+                      {t("issues_from_eaushadhi")}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {t("issues_from_eaushadhi_description")}
+                    </p>
+                  </div>
 
-                    {isIssuesLoading ? (
-                      <TableSkeleton count={3} />
-                    ) : dvdmsIssues.length > 0 ? (
-                      <DvdmsIssuesTable
-                        facilityId={facilityId}
-                        locationId={locationId}
-                        instituteId={institute?.id}
-                        recordOrder={recordOrder}
-                        issues={dvdmsIssues}
-                        recordBasePath={recordBasePath}
-                      />
-                    ) : isAwaitingFirstIssue &&
-                      fetchInwardsMutation.isPending ? (
-                      <EmptyState
-                        icon={
-                          <Loader2Icon className="text-primary size-6 animate-spin" />
-                        }
-                        title={t("fetching_issues")}
-                        description={t("fetching_issues_description")}
-                      />
-                    ) : (
-                      <EmptyState
-                        icon={<Inbox className="text-primary size-6" />}
-                        title={t("no_issues_found")}
-                        description={t("no_issues_found_description")}
-                      />
-                    )}
-                  </CardContent>
-                </Card>
+                  {isIssuesLoading ? (
+                    <TableSkeleton count={3} />
+                  ) : dvdmsIssues.length > 0 ? (
+                    <DvdmsIssuesTable
+                      facilityId={facilityId}
+                      locationId={locationId}
+                      instituteId={institute?.id}
+                      recordOrder={recordOrder}
+                      issues={dvdmsIssues}
+                      recordBasePath={recordBasePath}
+                    />
+                  ) : isAwaitingFirstIssue && fetchInwardsMutation.isPending ? (
+                    <EmptyState
+                      icon={
+                        <Loader2Icon className="text-primary size-6 animate-spin" />
+                      }
+                      title={t("fetching_issues")}
+                      description={t("fetching_issues_description")}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={<Inbox className="text-primary size-6" />}
+                      title={t("no_issues_found")}
+                      description={t("no_issues_found_description")}
+                    />
+                  )}
+                </div>
               ),
             },
             "order-summary": {
               label: t("order_summary"),
               component: (
-                <Card className="border-none rounded-lg">
-                  <CardContent className="space-y-4 p-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-gray-950">
-                        {t("order_summary")}
-                      </h3>
-                      <p className="text-sm text-gray-500">
-                        {t("order_summary_description")}
-                      </p>
-                    </div>
+                <div className="section space-y-3">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-950">
+                      {t("order_summary")}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {t("order_summary_description")}
+                    </p>
+                  </div>
 
-                    <OrderSummaryTable
-                      facilityId={facilityId}
-                      requestOrderId={requestOrderId}
-                    />
-                  </CardContent>
-                </Card>
+                  <OrderSummaryTable
+                    requestOrderId={requestOrderId}
+                    deliveryOrderIds={deliveryOrderIds}
+                    isDeliveryOrdersLoading={isInwardsLoading}
+                  />
+                </div>
               ),
             },
           }}
@@ -2097,6 +1596,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
           onTabChange={setCurrentTab}
         />
       </div>
+      <IssueChangedDialog
+        stage={issueChanged.stage}
+        onClose={issueChanged.dismiss}
+      />
     </div>
   );
 };

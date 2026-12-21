@@ -1,17 +1,24 @@
 import { FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useQueryParams } from "raviger";
+import { useSearch } from "@tanstack/react-router";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   FieldArrayWithId,
+  FieldError,
+  FieldErrors,
+  Resolver,
   UseFormReturn,
   useFieldArray,
   useForm,
 } from "react-hook-form";
-import { ChevronLeftIcon, Edit, Loader2Icon, RefreshCw } from "lucide-react";
+import { ChevronLeftIcon, Edit, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
+import type { TFunction } from "i18next";
+import { z } from "zod";
 
 import { apis } from "@/apis";
+import { listAllBatched } from "@/lib/listAllBatched";
 import {
   BatchError,
   performBatchRequest,
@@ -37,6 +44,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import IssueChangedDialog from "@/components/IssueChangedDialog";
+import useIssueChangedStage from "@/hooks/useIssueChangedStage";
 import { Form } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -61,11 +70,13 @@ import {
   DeliveryItemsFormValues,
   createEmptyDeliveryItem,
 } from "@/types/deliveryItemForm";
-import { DeliveryOrderStatus } from "@/types/deliveryOrder";
-import { DvdmsProductMapping } from "@/types/dvdms_config";
+import {
+  DeliveryOrderStatus,
+  FINALISED_DELIVERY_ORDER_STATUSES,
+} from "@/types/deliveryOrder";
 import { Product, ProductStatus } from "@/types/inventory";
 import { ProductKnowledge } from "@/types/productKnowledge";
-import { RecordItemOrder } from "@/types/recordOrderItem";
+import { DvdmsProductMapping } from "@/types/productMapping";
 import {
   RECORD_DELIVERY_ITEM_STATUS_LABELS,
   RECORD_DELIVERY_ITEM_STATUS_VARIANTS,
@@ -78,22 +89,52 @@ import {
   RecordDeliveryItemStatus,
   RecordDeliveryStatus,
   RecordInwardItem,
+  DVDMS_ERROR_KEYS,
+  DvdmsErrorCode,
   dvdmsErrorKey,
   isRecordDeliveryReceived,
 } from "@/types/recordOrder";
+
 import { SuperBatchRequestItem } from "@/types/superBatch";
 import {
   SUPPLY_DELIVERY_ITEM_TYPE,
   SupplyDeliveryCondition,
   SupplyDeliveryStatus,
   SupplyDeliveryRetrieve,
-  SupplyDeliveryUpsertPayload,
 } from "@/types/supplyDelivery";
 import useRecordInwardDeliveries from "@/hooks/useRecordInwardDeliveries";
 
-const MAX_ROWS_PER_SUPER_BATCH = Math.floor(MAX_REQUESTS_PER_SUPER_BATCH / 3);
+const deliveryItemSchema = (t: TFunction) =>
+  z
+    .looseObject({
+      received_quantity: z.string(),
+      expiry_date: z.string(),
+      product_knowledge: z
+        .looseObject({ slug: z.string().optional() })
+        .optional(),
+    })
+    .superRefine((item, ctx) => {
+      if (toQuantity(item.received_quantity) === 0) return;
+      if (!item.product_knowledge?.slug) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["product_knowledge"],
+          message: t("select_product_required"),
+        });
+      }
+      if (!item.expiry_date) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["expiry_date"],
+          message: t("expiry_date_required"),
+        });
+      }
+    });
 
-const MAX_ITEMS_PER_APPROVAL_BATCH = MAX_REQUESTS_PER_SUPER_BATCH - 1;
+const deliveryItemsSchema = (t: TFunction) =>
+  z.object({ items: z.array(deliveryItemSchema(t)) });
+
+const MAX_ROWS_PER_SUPER_BATCH = Math.floor(MAX_REQUESTS_PER_SUPER_BATCH / 3);
 
 /** An edited row sends at most 5 requests (see `buildEditRequests`). */
 const MAX_EDIT_ROWS_PER_SUPER_BATCH = Math.floor(
@@ -146,48 +187,18 @@ const errorMessageOf = (error: unknown) =>
     ? error.errorMessages[0]
     : (error as { message?: string })?.message;
 
-const hasQuantity = (value: string | undefined) =>
-  !!value?.trim() && Number(value) >= 0;
-
-const listAllRecordOrderItems = async (
-  instituteId: string,
-  recordOrderId: string,
-) => {
-  const firstPage = await apis.item.list(instituteId, recordOrderId, {
-    limit: LIST_FETCH_LIMIT,
+const listAllRecordOrderItems = (instituteId: string, recordOrderId: string) =>
+  listAllBatched({
+    url: apis.item.path(instituteId, recordOrderId),
+    params: { ordering: "-created_date" },
+    fetchFirstPage: (params) =>
+      apis.item.list(instituteId, recordOrderId, params),
+    getKey: (item) => item.id,
   });
-
-  const remainingOffsets: number[] = [];
-  for (
-    let offset = LIST_FETCH_LIMIT;
-    offset < firstPage.count;
-    offset += LIST_FETCH_LIMIT
-  ) {
-    remainingOffsets.push(offset);
-  }
-  if (remainingOffsets.length === 0) return firstPage.results;
-
-  const response = await apis.batchRequests.createChunked({
-    requests: remainingOffsets.map((offset) => ({
-      url: apis.item.path(instituteId, recordOrderId),
-      method: HttpMethod.GET,
-      body: { limit: LIST_FETCH_LIMIT, offset },
-      reference_id: `record_order_items_${offset}`,
-    })),
-  });
-
-  return [
-    ...firstPage.results,
-    ...response.results.flatMap(
-      (result) =>
-        (result.data as PaginatedResponse<RecordItemOrder> | undefined)
-          ?.results ?? [],
-    ),
-  ];
-};
 
 const isPendingReceipt = (item: RecordDeliveryItem) =>
-  item.status === RecordDeliveryItemStatus.draft &&
+  (item.status === RecordDeliveryItemStatus.draft ||
+    item.status === RecordDeliveryItemStatus.reversed) &&
   (!item.supply_delivery ||
     item.supply_delivery.status === SupplyDeliveryStatus.in_progress);
 
@@ -217,8 +228,18 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const queryClient = useQueryClient();
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
+  const [isSavingAll, setIsSavingAll] = useState(false);
+  const isSavingAllRef = useRef(false);
+  // True from Save click until the post-save refetch has landed and the saved rows are dropped from the
+  // form, so the read-only table and the editable form never render together.
+  const [isSettling, setIsSettling] = useState(false);
+  // Whether the saved items were in the editable table when the save began: only then is the read-only
+  // table hidden while settling (otherwise it was already on screen beside the form and must stay).
+  const settlingFromEditRef = useRef(false);
 
-  const [{ issue: issueId }] = useQueryParams<{ issue?: string }>();
+  const { issue } = useSearch({ strict: false }) as { issue?: string | number };
+  // The router JSON-parses search values, so `?issue=123` arrives as a number.
+  const issueId = issue != null ? String(issue) : undefined;
 
   const { data: institute } = useQuery({
     queryKey: ["dvdms_institute", facilityId],
@@ -253,6 +274,8 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     inwardRecords,
     deliveriesByInwardId,
     isLoading: isRecordInwardsLoading,
+    isInwardFetching: isInwardListFetching,
+    isFetchedAfterMount: isInwardListFresh,
   } = useRecordInwardDeliveries(institute?.id, outward?.id, {
     inwardRecordId: issueId,
   });
@@ -269,29 +292,47 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
   const inwardRecord = deliveryOwner?.inwardRecord ?? fallbackInwardRecord;
   const recordDelivery = deliveryOwner?.recordDelivery;
 
-  const { data: recordDeliveryDetail, isLoading: isLoadingSavedItems } =
-    useQuery({
-      queryKey: [
-        "dvdms_record_delivery_detail",
-        institute?.id,
-        inwardRecord?.id,
-        recordDelivery?.id,
-      ],
-      queryFn: () =>
-        apis.recordInwards.retrieveDelivery(
-          institute!.id,
-          inwardRecord!.id,
-          recordDelivery!.id,
-        ),
-      enabled: !!institute?.id && !!inwardRecord?.id && !!recordDelivery?.id,
-      refetchInterval: (query) =>
-        query.state.data?.status === RecordDeliveryStatus.received
-          ? ACKNOWLEDGEMENT_POLL_INTERVAL_MS
-          : false,
-    });
+  const {
+    data: recordDeliveryDetail,
+    isLoading: isLoadingSavedItems,
+    isFetching: isDeliveryDetailFetching,
+    isFetchedAfterMount: isDeliveryDetailFetchedAfterMount,
+  } = useQuery({
+    queryKey: [
+      "dvdms_record_delivery_detail",
+      institute?.id,
+      inwardRecord?.id,
+      recordDelivery?.id,
+    ],
+    queryFn: () =>
+      apis.recordInwards.retrieveDelivery(
+        institute!.id,
+        inwardRecord!.id,
+        recordDelivery!.id,
+      ),
+    enabled: !!institute?.id && !!inwardRecord?.id && !!recordDelivery?.id,
+    refetchInterval: (query) =>
+      query.state.data?.status === RecordDeliveryStatus.received
+        ? ACKNOWLEDGEMENT_POLL_INTERVAL_MS
+        : false,
+  });
 
   const recordDeliveryStatus =
     recordDeliveryDetail?.status ?? recordDelivery?.status;
+
+  // The reason a delivery was released is stored just before it leaves `received`, after polling has stopped.
+  const previousStatusRef = useRef(recordDeliveryStatus);
+  useEffect(() => {
+    if (
+      previousStatusRef.current === RecordDeliveryStatus.received &&
+      recordDeliveryStatus !== RecordDeliveryStatus.received
+    ) {
+      queryClient.invalidateQueries({
+        queryKey: ["dvdms_record_inward_detail"],
+      });
+    }
+    previousStatusRef.current = recordDeliveryStatus;
+  }, [recordDeliveryStatus, queryClient]);
 
   const savedItems = useMemo(
     () => recordDeliveryDetail?.items ?? [],
@@ -303,10 +344,20 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     [savedItems],
   );
 
-  const { data: recordInwardDetail, isLoading: isLoadingApiItems } = useQuery({
+  const {
+    data: recordInwardDetail,
+    isLoading: isLoadingApiItems,
+    isFetching: isInwardDetailFetching,
+    isFetchedAfterMount: isInwardDetailFetchedAfterMount,
+  } = useQuery({
     queryKey: ["dvdms_record_inward_detail", institute?.id, inwardRecord?.id],
     queryFn: () => apis.recordInwards.retrieve(institute!.id, inwardRecord!.id),
     enabled: !!institute?.id && !!inwardRecord?.id,
+    // The acknowledgement error is stored on the inward record, so read it while acknowledging.
+    refetchInterval: () =>
+      recordDeliveryStatus === RecordDeliveryStatus.received
+        ? ACKNOWLEDGEMENT_POLL_INTERVAL_MS
+        : false,
   });
 
   const apiItems: RecordInwardItem[] = recordInwardDetail?.items ?? [];
@@ -461,11 +512,20 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       : undefined;
   };
 
+  const itemsResolver = useMemo(
+    () =>
+      zodResolver(
+        deliveryItemsSchema(t),
+      ) as unknown as Resolver<DeliveryItemsFormValues>,
+    [t],
+  );
+
   const form = useForm<DeliveryItemsFormValues>({
     defaultValues: { items: [] },
+    resolver: itemsResolver,
   });
 
-  const { fields, remove, replace } = useFieldArray({
+  const { fields, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
@@ -481,47 +541,119 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     isUnitsLoading ||
     isLoadingSavedItems;
 
+  // Never show cached data: wait for one fetch after mount. Latched, so polling cannot bring the skeleton back.
+  const isFreshNow =
+    isInwardListFresh &&
+    (!inwardRecord?.id || isInwardDetailFetchedAfterMount) &&
+    (!recordDelivery?.id || isDeliveryDetailFetchedAfterMount);
+  const isFreshRef = useRef(false);
+  if (isFreshNow) isFreshRef.current = true;
+  const isFresh = isFreshRef.current;
+  const [hasSeeded, setHasSeeded] = useState(false);
+
+  // Inward items just saved: kept out of the entry rows until the delivery detail confirms them, so a
+  // refetch that lands in between cannot bring them back.
+  const [justSavedIds, setJustSavedIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const markJustSaved = (ids: string[]) =>
+    setJustSavedIds((prev) => new Set([...prev, ...ids]));
+  // Ids saved but not yet dropped from the form; dropped by id once the refetch has landed.
+  const pendingDropIdsRef = useRef<Set<string>>(new Set());
+  const dropSavedRows = () => {
+    const ids = pendingDropIdsRef.current;
+    if (ids.size === 0) return;
+    pendingDropIdsRef.current = new Set();
+    // By id from the live values, never by stale index; failed rows keep their typed values.
+    replace(
+      form.getValues("items").filter((row) => !ids.has(row.inward_record_item)),
+    );
+  };
+  useEffect(() => {
+    if ([...justSavedIds].some((id) => savedInwardItemIds.has(id))) {
+      setJustSavedIds(
+        new Set([...justSavedIds].filter((id) => !savedInwardItemIds.has(id))),
+      );
+    }
+  }, [justSavedIds, savedInwardItemIds]);
+
   const balanceItems = useMemo(
-    () => apiItems.filter((item) => !savedInwardItemIds.has(item.id)),
-    [apiItems, savedInwardItemIds],
+    () =>
+      apiItems.filter(
+        (item) =>
+          !savedInwardItemIds.has(item.id) && !justSavedIds.has(item.id),
+      ),
+    [apiItems, savedInwardItemIds, justSavedIds],
   );
 
+  // Entry rows follow the live item set: re-seed only when the ids change, so typed values survive refetches.
+  const balanceKey = balanceItems
+    .map((item) => item.id)
+    .sort()
+    .join(",");
+  const seededKeyRef = useRef<string | null>(null);
+  const [seedNonce, setSeedNonce] = useState(0);
   useEffect(() => {
-    if (isLoadingItems || fields.length > 0 || balanceItems.length === 0) {
+    if (
+      !isFresh ||
+      isLoadingItems ||
+      isInwardDetailFetching ||
+      isDeliveryDetailFetching ||
+      isProcessing ||
+      isSavingAll
+    ) {
       return;
     }
-    replace(
-      balanceItems.map((item) => ({
-        ...createEmptyDeliveryItem(),
-        inward_record_item: item.id,
-        drug_id: item.drug_id,
-        drug_name: item.drug_name,
-        eaushadhi_batch: item.batch,
-        eaushadhi_expiry: toDateInputValue(item.expiry_date),
-        expiry_date: toDateInputValue(item.expiry_date),
-        received_quantity: String(toQuantity(item.received_quantity)),
-        quantity_dispatched: String(toQuantity(item.received_quantity)),
-        quantity_damaged: "0",
-        quantity_short: "0",
-        product_knowledge: productKnowledgeByDrugId.get(item.drug_id),
-      })),
+    setHasSeeded(true);
+    // Compare with what the form really holds, not only the last seeded key, so stale rows always leave.
+    const currentKey = form
+      .getValues("items")
+      .map((row) => row.inward_record_item)
+      .sort()
+      .join(",");
+    if (currentKey === balanceKey) {
+      seededKeyRef.current = balanceKey;
+      return;
+    }
+    seededKeyRef.current = balanceKey;
+    // Keep what the user already typed for items that are still pending.
+    const typedRows = new Map(
+      form.getValues("items").map((row) => [row.inward_record_item, row]),
     );
+    replace(
+      balanceItems.map(
+        (item) =>
+          typedRows.get(item.id) ?? {
+            ...createEmptyDeliveryItem(),
+            inward_record_item: item.id,
+            drug_id: item.drug_id,
+            drug_name: item.drug_name,
+            eaushadhi_batch: item.batch,
+            eaushadhi_expiry: toDateInputValue(item.expiry_date),
+            expiry_date: toDateInputValue(item.expiry_date),
+            received_quantity: String(toQuantity(item.received_quantity)),
+            quantity_dispatched: String(toQuantity(item.received_quantity)),
+            quantity_damaged: "0",
+            quantity_short: "0",
+            product_knowledge: productKnowledgeByDrugId.get(item.drug_id),
+          },
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- balanceItems is covered by balanceKey; seedNonce forces a re-seed after the popup reset
   }, [
+    isFresh,
     isLoadingItems,
-    balanceItems,
+    isInwardDetailFetching,
+    isDeliveryDetailFetching,
+    isProcessing,
+    isSavingAll,
+    balanceKey,
+    savedInwardItemIds,
+    seedNonce,
     productKnowledgeByDrugId,
-    fields.length,
     replace,
+    form,
   ]);
-
-  useEffect(() => {
-    if (savedInwardItemIds.size === 0) return;
-    const savedRowIndices = fields
-      .map((field, index) => ({ field, index }))
-      .filter(({ field }) => savedInwardItemIds.has(field.inward_record_item))
-      .map(({ index }) => index);
-    if (savedRowIndices.length > 0) remove(savedRowIndices);
-  }, [savedInwardItemIds, fields, remove]);
 
   /**
    * Damaged plus missing — what the items form shows as the shortage. The API
@@ -568,56 +700,6 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       0,
     );
     return requested == null ? undefined : Math.max(0, requested - accepted);
-  };
-
-  const validateItems = (items: DeliveryItemFormValues[]) => {
-    if (items.length === 0) {
-      toast.error(t("at_least_one_item_required"));
-      return false;
-    }
-
-    const displayedRowByIndex = new Map(
-      groupFormRows(items)
-        .flatMap((group) => group.members)
-        .map(({ index }, position) => [index, position + 1]),
-    );
-    for (const [index, item] of items.entries()) {
-      const row = displayedRowByIndex.get(index) ?? index + 1;
-
-      if (!hasQuantity(item.received_quantity)) {
-        toast.error(t("received_qty_required_at_row", { row }));
-        return false;
-      }
-      // Product and expiry are only needed for stock, so not when nothing was received.
-      const isReceived = toQuantity(item.received_quantity) > 0;
-      if (isReceived && !item.product_knowledge?.slug) {
-        toast.error(t("select_product_at_row", { row }));
-        return false;
-      }
-      if (isReceived && !item.expiry_date) {
-        toast.error(t("expiry_date_required_at_row", { row }));
-        return false;
-      }
-
-      // The backend rejects received + damaged + short > dispatched.
-      const dispatched = toQuantity(item.quantity_dispatched);
-      const accountedFor =
-        toQuantity(item.received_quantity) +
-        toQuantity(item.quantity_damaged) +
-        toQuantity(item.quantity_short);
-      if (dispatched > 0 && accountedFor !== dispatched) {
-        toast.error(
-          t("quantities_must_match_dispatched_at_row", {
-            row,
-            dispatched,
-            accountedFor,
-          }),
-        );
-        return false;
-      }
-    }
-
-    return true;
   };
 
   const productBody = (item: DeliveryItemFormValues) => ({
@@ -731,8 +813,13 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     return requests;
   };
 
-  const invalidateDeliveryQueries = () =>
-    Promise.all([
+  // Set while "Save" runs several steps, so the queries are refreshed once at the end.
+  const deferInvalidateRef = useRef(false);
+  const editAppliedRef = useRef(false);
+  const invalidateDeliveryQueries = () => {
+    // Nothing on this page waits on the inwards list, so it is not awaited.
+    void queryClient.invalidateQueries({ queryKey: ["dvdms_record_inwards"] });
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["dvdms_record_deliveries"] }),
       queryClient.invalidateQueries({
         queryKey: ["dvdms_record_delivery_detail"],
@@ -742,17 +829,40 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       }),
       queryClient.invalidateQueries({ queryKey: ["dvdms_products"] }),
     ]);
+  };
+
+  const onInvalidItems =
+    (formApi: UseFormReturn<DeliveryItemsFormValues>) =>
+    (errors: FieldErrors<DeliveryItemsFormValues>) => {
+      const rowIndex = errors.items?.findIndex?.((row) => row) ?? -1;
+      const displayedRow =
+        groupFormRows(formApi.getValues("items"))
+          .flatMap((group) => group.members)
+          .findIndex(({ index }) => index === rowIndex) + 1;
+      toast.error(
+        t("row_error", {
+          row: displayedRow,
+          message: (
+            Object.values(errors.items?.[rowIndex] ?? {}) as FieldError[]
+          ).find((error) => error?.message)?.message,
+        }),
+      );
+    };
+
+  const editChangedRef = useRef(false);
+  const savedToastShownRef = useRef(false);
 
   const onSubmit = form.handleSubmit(async (data) => {
     if (!institute?.id || !inwardRecord?.id) {
       toast.error(t("failed_to_save_delivery_items"));
       return;
     }
-    if (!validateItems(data.items)) return;
     if (isProcessingRef.current) return;
     isProcessingRef.current = true;
 
     setIsProcessing(true);
+    settlingFromEditRef.current = showEditTable;
+    setIsSettling(true);
     try {
       const recordDeliveryId =
         recordDelivery?.id ??
@@ -796,15 +906,28 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       });
 
       if (savedIndices.length > 0) {
+        const savedIds = savedIndices.map(
+          (i) => data.items[i].inward_record_item,
+        );
+        markJustSaved(savedIds);
+        savedIds.forEach((id) => pendingDropIdsRef.current.add(id));
+        savedToastShownRef.current = true;
         toast.success(
-          t("delivery_items_saved", { count: savedIndices.length }),
+          t("delivery_items_saved", {
+            count: new Set([...savedInwardItemIds, ...savedIds]).size,
+          }),
         );
 
-        await invalidateDeliveryQueries();
-
-        [...savedIndices]
-          .sort((a, b) => b - a)
-          .forEach((index) => remove(index));
+        if (deferInvalidateRef.current) {
+          // onSaveAll refreshes once, then retires the edit rows.
+          editAppliedRef.current = true;
+        } else {
+          await invalidateDeliveryQueries();
+          // Refetch landed: the saved list is in, so dropping the rows now shows the read-only table
+          // (no blank frame) without waiting on the seeding effect's fetching flags.
+          dropSavedRows();
+          clearEditState();
+        }
       }
       if (failedCount > 0) {
         toast.error(
@@ -820,8 +943,10 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     } finally {
       isProcessingRef.current = false;
       setIsProcessing(false);
+      // onSaveAll owns the flag when it defers; it resets after its own refetch and drop.
+      if (!deferInvalidateRef.current) setIsSettling(false);
     }
-  });
+  }, onInvalidItems(form));
 
   const pendingSavedItems = useMemo(
     () => savedItems.filter(isPendingReceipt),
@@ -830,16 +955,33 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
 
   const editForm = useForm<DeliveryItemsFormValues>({
     defaultValues: { items: [] },
+    resolver: itemsResolver,
   });
-  const { fields: editFields, replace: replaceEditFields } = useFieldArray({
+  const { fields: editFields } = useFieldArray({
     control: editForm.control,
     name: "items",
   });
-  const [editRows, setEditRows] = useState<EditRow[] | null>(null);
+  // Rows are tagged with the saved-items key they were loaded for; a different key means they are stale.
+  const savedItemsKey = savedItems.map((item) => item.id).join(",");
+  const [editState, setEditState] = useState<{
+    key: string;
+    rows: EditRow[];
+  } | null>(null);
+  const editLoadedKeyRef = useRef<string | null>(null);
+  const autoEditRef = useRef(false);
+  const contentShownRef = useRef(false);
+  const clearEditState = () => {
+    editLoadedKeyRef.current = null;
+    setEditState(null);
+  };
+  // Held while settling: the refetch changes the key, which must not flip the layout before the drop.
+  const isEditStale =
+    !isSettling && !!editState && editState.key !== savedItemsKey;
+  const editRows = isEditStale ? null : (editState?.rows ?? null);
   const isEditingSaved = editRows !== null;
 
   const startEditMutation = useMutation({
-    mutationFn: async (): Promise<EditRow[]> => {
+    mutationFn: async (_key: string): Promise<EditRow[]> => {
       const receivedItems = pendingSavedItems.filter(
         (item) => item.supply_delivery,
       );
@@ -877,9 +1019,9 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
           ) as SupplyDeliveryRetrieve) ?? null,
       }));
     },
-    onSuccess: (rows) => {
-      replaceEditFields(
-        rows.map((row) => {
+    onSuccess: (rows, key) => {
+      editForm.reset({
+        items: rows.map((row) => {
           const drugId =
             inwardItemById.get(row.savedItem.inward_record_item.id)?.drug_id ??
             "";
@@ -909,8 +1051,11 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
             is_manually_edited: true,
           };
         }),
-      );
-      setEditRows(rows);
+      });
+      setEditState({ key, rows });
+    },
+    onSettled: () => {
+      autoEditRef.current = false;
     },
     onError: (error: unknown) => {
       toast.error(
@@ -1075,7 +1220,7 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
         .map((row, index) => buildEditRequests(row, items[index], index))
         .filter((requests) => requests.length > 0);
       if (rows.length === 0) {
-        setEditRows(null);
+        clearEditState();
         return 0;
       }
 
@@ -1086,8 +1231,12 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       );
       // Refetch before leaving edit mode, so nothing acts on retired supply deliveries.
       if (results.some((result) => result.status === "fulfilled")) {
-        await invalidateDeliveryQueries();
-        setEditRows(null);
+        if (deferInvalidateRef.current) {
+          editAppliedRef.current = true;
+        } else {
+          await invalidateDeliveryQueries();
+          clearEditState();
+        }
       }
       const failed = results.find(
         (result): result is PromiseRejectedResult =>
@@ -1097,192 +1246,275 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
       return rows.length;
     },
     onSuccess: (count) => {
-      if (count > 0) toast.success(t("delivery_items_updated", { count }));
+      if (count === 0) return;
+      // onSaveAll toasts once at the end; edits only touch saved rows, so the total is every saved item.
+      if (deferInvalidateRef.current) editChangedRef.current = true;
+      else
+        toast.success(
+          t("delivery_items_saved", { count: savedInwardItemIds.size }),
+        );
     },
     onError: (error: unknown) => {
       toast.error(errorMessageOf(error) || t("delivery_items_update_failed"));
     },
   });
 
-  const onSaveEdit = editForm.handleSubmit((data) => {
-    if (!validateItems(data.items)) return;
-    saveEditMutation.mutate(data.items);
-  });
+  /** Resolves true once the edited rows are saved; false when invalid or the save failed (already toasted). */
+  const saveEditedRows = async () => {
+    let isSaved = false;
+    await editForm.handleSubmit(async (data) => {
+      await saveEditMutation.mutateAsync(data.items).then(
+        () => {
+          isSaved = true;
+        },
+        () => undefined,
+      );
+    }, onInvalidItems(editForm))();
+    return isSaved;
+  };
 
-  const approveDeliveryMutation = useMutation({
+  /**
+   * CARE counts stock in only from supply deliveries that are `completed`, and
+   * the ones raised while saving rows are `in_progress`, so nothing reaches
+   * inventory until they are completed here.
+   *
+   * Deliveries in any other status are skipped: core rejects a status change
+   * on one already completed, abandoned or entered in error, and a batch is one
+   * transaction, so a single rejection would roll the rest back on a retry.
+   */
+  const completeSupplyDeliveries = async () => {
+    const requests = savedItems
+      .filter(
+        (item) =>
+          item.supply_delivery?.status === SupplyDeliveryStatus.in_progress,
+      )
+      .map((item) => ({
+        reference_id: `complete-supply-delivery-${item.id}`,
+        url: apis.supplyDeliveries.detailPath(item.supply_delivery!.id),
+        method: HttpMethod.PUT,
+        // A record delivery item does not carry the price or extensions, so
+        // the values every delivery raised here is created with are restated
+        // rather than read back: the update replaces what it is not sent.
+        body: {
+          status: SupplyDeliveryStatus.completed,
+          supplied_item_condition:
+            item.supply_delivery!.supplied_item_condition,
+          total_purchase_price: 0,
+          extensions: {},
+        },
+      }));
+
+    // One at a time: an update locks the delivery order, as creation does.
+    for (const batch of chunk(requests, MAX_REQUESTS_PER_BATCH)) {
+      await performBatchRequest({ requests: batch });
+    }
+  };
+
+  /**
+   * The order the deliveries hang off stays open until it is completed, and
+   * core refuses to complete one while any of its supply deliveries is still in
+   * progress ("Finalise Deliveries before completing order"), so this runs
+   * after them.
+   *
+   * It is read first for two reasons: core lets a completed order be cancelled
+   * but not completed again, so a retry would be rejected, and the update
+   * replaces the note and extensions it is not sent.
+   */
+  const completeDeliveryOrder = async () => {
+    const deliveryOrder = await apis.deliveryOrders.retrieve(
+      facilityId,
+      deliveryOrderId,
+    );
+    if (FINALISED_DELIVERY_ORDER_STATUSES.includes(deliveryOrder.status))
+      return;
+
+    await apis.deliveryOrders.update(facilityId, deliveryOrderId, {
+      status: DeliveryOrderStatus.completed,
+      name: deliveryOrder.name,
+      note: deliveryOrder.note,
+      extensions: deliveryOrder.extensions ?? {},
+    });
+  };
+
+  const completeRecordDeliveryMutation = useMutation({
     mutationFn: async () => {
       if (!institute?.id || !inwardRecord?.id || !recordDelivery?.id) {
         throw new Error("Missing institute, inward record or record delivery");
       }
-      const instituteId = institute.id;
-      const inwardRecordId = inwardRecord.id;
-      const recordDeliveryId = recordDelivery.id;
-      const deliveryOrder = recordDelivery.delivery_order;
-
-      const chunks = chunk(pendingSavedItems, MAX_ITEMS_PER_APPROVAL_BATCH);
-
-      // Wait for every batch so the refetch after an error shows final statuses.
-      const approvalResults = await Promise.allSettled(
-        chunks.map((itemChunk) => {
-          // Rows with nothing received have no supply delivery to complete.
-          const datapoints = itemChunk.flatMap(
-            (item): SupplyDeliveryUpsertPayload[] =>
-              item.supply_delivery
-                ? [
-                    {
-                      id: item.supply_delivery.id,
-                      status: SupplyDeliveryStatus.completed,
-                      supplied_item_condition: SupplyDeliveryCondition.normal,
-                    },
-                  ]
-                : [],
-          );
-          return performSuperBatchRequest({
-            requests: [
-              ...(datapoints.length > 0
-                ? [
-                    {
-                      reference_id: "supply-delivery-upsert",
-                      url: apis.supplyDeliveries.upsertPath,
-                      method: HttpMethod.POST,
-                      body: { datapoints },
-                    },
-                  ]
-                : []),
-              ...itemChunk.map((item) => ({
-                reference_id: `delivery-item-${item.id}`,
-                url: apis.recordInwards.deliveryItemPath(
-                  instituteId,
-                  inwardRecordId,
-                  recordDeliveryId,
-                  item.id,
-                ),
-                method: HttpMethod.PATCH,
-                body: { status: RecordDeliveryItemStatus.active },
-              })),
-            ],
-          });
-        }),
-      );
-      const failedApproval = approvalResults.find(
-        (result): result is PromiseRejectedResult =>
-          result.status === "rejected",
-      );
-      if (failedApproval) throw failedApproval.reason;
-
-      try {
-        return await performSuperBatchRequest({
-          requests: [
-            {
-              reference_id: "record-delivery",
-              url: apis.recordInwards.deliveryPath(
-                instituteId,
-                inwardRecordId,
-                recordDeliveryId,
-              ),
-              method: HttpMethod.PATCH,
-              body: { status: RecordDeliveryStatus.received },
-            },
-            {
-              reference_id: "delivery-order",
-              url: apis.deliveryOrders.path(facilityId, deliveryOrder.id),
-              method: HttpMethod.PATCH,
-              body: {
-                id: deliveryOrder.id,
-                status: DeliveryOrderStatus.completed,
-                name: deliveryOrder.name,
-                destination: deliveryOrder.destination,
-                supplier: deliveryOrder.supplier,
-              },
-            },
-          ],
-        });
-      } catch (error) {
-        if (pendingSavedItems.length === 0) throw error;
-        throw new Error(t("delivery_items_approved_completion_failed"));
-      }
-    },
-    onSuccess: () => {
-      toast.success(t("record_delivery_approved"));
-    },
-    onError: (error: unknown) => {
-      toast.error(errorMessageOf(error) || t("record_delivery_approve_failed"));
-    },
-    // Items may have been approved even if completing the delivery failed.
-    onSettled: invalidateDeliveryQueries,
-  });
-
-  const retryAcknowledgementMutation = useMutation({
-    mutationFn: () => {
-      if (!institute?.id || !inwardRecord?.id || !recordDelivery?.id) {
-        throw new Error("Missing institute, inward record or record delivery");
-      }
-      return apis.recordInwards.retryDeliveryAcknowledgement(
+      // Stock first: acknowledging is an external write to DVDMS and cannot be
+      // taken back, so it is left until CARE's own books are settled. A failure
+      // here sends nothing to DVDMS, and the button retries the whole step.
+      await completeSupplyDeliveries();
+      await completeDeliveryOrder();
+      return apis.recordInwards.updateDelivery(
         institute.id,
         inwardRecord.id,
         recordDelivery.id,
+        { status: RecordDeliveryStatus.received },
       );
     },
-    onSuccess: async () => {
-      toast.success(t("acknowledgement_retry_queued"));
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["dvdms_record_inwards"] }),
-        queryClient.invalidateQueries({
-          queryKey: ["dvdms_record_inward_detail"],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["dvdms_record_deliveries"],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ["dvdms_record_delivery_detail"],
-        }),
-      ]);
+    onSuccess: () => {
+      toast.success(t("record_delivery_completion_started"));
     },
-    onError: (error: { message?: string }) => {
-      toast.error(error?.message || t("acknowledgement_retry_failed"));
+    onError: (error: unknown) => {
+      const code = (error as { data?: { code?: string } })?.data?.code;
+      if (code && DVDMS_ERROR_KEYS[code]) {
+        toast.error(
+          t(dvdmsErrorKey({ code, sync_type: DvdmsSyncType.fetch_issue })),
+        );
+        return;
+      }
+      toast.error(
+        errorMessageOf(error) || t("record_delivery_complete_failed"),
+      );
     },
+    onSettled: invalidateDeliveryQueries,
   });
-
-  const hasFailedAcknowledgement =
-    recordDeliveryStatus === RecordDeliveryStatus.acknowledgement_failed;
 
   /**
    * Acknowledging an issue happens on the backend after the delivery is
    * received, so a failure only shows up on a later poll — as a DVDMS error on
-   * the delivery, or on the issue it belongs to. Toast it once per failure,
+   * the issue it belongs to. Toast it once per failure,
    * keyed on the sync log, so polling does not keep repeating it.
    */
-  const acknowledgementError =
-    recordDeliveryDetail?.meta?.error ?? inwardRecord?.meta?.error;
+  const acknowledgementError = recordInwardDetail
+    ? recordInwardDetail.meta?.error
+    : inwardRecord?.meta?.error;
+  const isCareFailure =
+    acknowledgementError?.code === DvdmsErrorCode.careCompletionFailed;
+  const ackErrorKey = isCareFailure
+    ? (acknowledgementError?.failed_at ?? "")
+    : acknowledgementError?.sync_type === DvdmsSyncType.acknowledge_issue
+      ? (acknowledgementError.sync_log_id ??
+        acknowledgementError.failed_at ??
+        acknowledgementError.code ??
+        "")
+      : "";
   const notifiedAcknowledgementErrorRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (
-      !acknowledgementError ||
-      acknowledgementError.sync_type !== DvdmsSyncType.acknowledge_issue
-    ) {
-      return;
-    }
-    const errorKey =
-      acknowledgementError.sync_log_id ??
-      acknowledgementError.failed_at ??
-      acknowledgementError.code ??
-      "";
-    if (notifiedAcknowledgementErrorRef.current === errorKey) return;
-    notifiedAcknowledgementErrorRef.current = errorKey;
+    if (!acknowledgementError || !ackErrorKey) return;
+    if (notifiedAcknowledgementErrorRef.current === ackErrorKey) return;
+    notifiedAcknowledgementErrorRef.current = ackErrorKey;
     toast.error(t(dvdmsErrorKey(acknowledgementError)));
-  }, [acknowledgementError, t]);
+  }, [acknowledgementError, ackErrorKey, t]);
 
-  const canApproveDelivery =
+  const isAcknowledging =
+    recordDeliveryStatus === RecordDeliveryStatus.received && !isCareFailure;
+
+  // Saved rows first, then rows not yet saved, from the one Save button.
+  const onSaveAll = async () => {
+    if (isSavingAllRef.current) return;
+    isSavingAllRef.current = true;
+    // Not gated on formState.isDirty: it is a render-subscribed proxy, so it reads false here. Unchanged rows are skipped by the mutation.
+    deferInvalidateRef.current = true;
+    editChangedRef.current = false;
+    savedToastShownRef.current = false;
+    setIsSavingAll(true);
+    settlingFromEditRef.current = showEditTable;
+    setIsSettling(true);
+    try {
+      if (isEditingSaved && !(await saveEditedRows())) return;
+      if (fields.length > 0) await onSubmit();
+      // New rows toast their own total; otherwise (none, or all failed) report the edit.
+      if (editChangedRef.current && !savedToastShownRef.current)
+        toast.success(
+          t("delivery_items_saved", { count: savedInwardItemIds.size }),
+        );
+    } finally {
+      deferInvalidateRef.current = false;
+      // One refresh for every step; the edit rows are retired only after it.
+      await invalidateDeliveryQueries();
+      dropSavedRows();
+      if (editAppliedRef.current) clearEditState();
+      editAppliedRef.current = false;
+      isSavingAllRef.current = false;
+      setIsSavingAll(false);
+      setIsSettling(false);
+    }
+  };
+
+  const canCompleteRecordDelivery =
     !!recordDelivery?.id &&
-    !isRecordDeliveryReceived(recordDeliveryStatus) &&
+    (!isRecordDeliveryReceived(recordDeliveryStatus) ||
+      (recordDeliveryStatus === RecordDeliveryStatus.received &&
+        isCareFailure)) &&
     recordDeliveryStatus !== RecordDeliveryStatus.cancelled &&
     fields.length === 0 &&
     savedItems.length > 0 &&
-    !isProcessing;
+    !isProcessing &&
+    !isSavingAll;
+
+  const canEditSavedRows =
+    !!recordDelivery?.id &&
+    savedItems.length > 0 &&
+    recordDeliveryStatus !== RecordDeliveryStatus.received &&
+    !isRecordDeliveryReceived(recordDeliveryStatus) &&
+    recordDeliveryStatus !== RecordDeliveryStatus.cancelled &&
+    pendingSavedItems.length === savedItems.length;
 
   const canEditSavedItems =
-    canApproveDelivery && pendingSavedItems.length === savedItems.length;
+    canCompleteRecordDelivery &&
+    canEditSavedRows &&
+    !isProcessing &&
+    !isSavingAll;
+
+  // Saved items are read-only after a save. With rows still to enter (e.g. DVDMS changed items), they open
+  // in the same editable table; they return to read-only once saved. Reload when the saved items change.
+  // Layout comes from data, not from the async edit load: one merged table whenever there are rows to enter.
+  // Only genuinely unsaved rows count: right after a save, `fields` still holds the saved row for one render
+  // (the seeding effect drops it after isSavingAll clears). Counting it would auto-start an edit load that
+  // flips the page back to the editable form once it resolves.
+  const hasEntryRows = fields.some(
+    (row) =>
+      !savedInwardItemIds.has(row.inward_record_item) &&
+      !justSavedIds.has(row.inward_record_item),
+  );
+  const showMerged = canEditSavedRows && hasEntryRows;
+  const showEditTable = showMerged || isEditingSaved;
+  // While every saved item is still a row of the entry form (save done, seeding not yet), show only the form.
+  const isSavedShownInForm =
+    !showEditTable &&
+    fields.length > 0 &&
+    savedItems.every((item) =>
+      fields.some(
+        (row) => row.inward_record_item === item.inward_record_item.id,
+      ),
+    );
+  const needsEditLoad =
+    showMerged &&
+    !isProcessing &&
+    !isSavingAll &&
+    (editState === null || editState.key !== savedItemsKey);
+  useEffect(() => {
+    if (!needsEditLoad || editLoadedKeyRef.current === savedItemsKey) return;
+    editLoadedKeyRef.current = savedItemsKey;
+    autoEditRef.current = true;
+    startEditMutation.mutate(savedItemsKey);
+    // mutate is stable; one attempt per key, so a failed load cannot loop
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsEditLoad, savedItemsKey]);
+  // The automatic edit load is part of the first layout: hold the skeleton (and the popup) until it settles.
+  const isAutoEditLoading =
+    (needsEditLoad && editLoadedKeyRef.current !== savedItemsKey) ||
+    (startEditMutation.isPending && autoEditRef.current);
+
+  const issueChanged = useIssueChangedStage(
+    acknowledgementError,
+    isFresh &&
+      hasSeeded &&
+      !isInwardDetailFetching &&
+      !isInwardListFetching &&
+      !isDeliveryDetailFetching &&
+      !isAutoEditLoading,
+  );
+  // Re-seed from fresh data (the seeding effect waits for the queries to stop fetching).
+  useEffect(() => {
+    if (!issueChanged.stage) return;
+    form.reset({ items: [] });
+    seededKeyRef.current = null;
+    setSeedNonce((n) => n + 1);
+  }, [issueChanged.stage, form]);
 
   const groupFormRows = <T extends { inward_record_item: string }>(
     rows: T[],
@@ -1303,85 +1535,65 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     return [...groups.values()];
   };
 
+  /** One table for every row; each section is a separate form (saved rows being edited, rows not yet saved). */
   const renderItemsForm = (
-    tableForm: UseFormReturn<DeliveryItemsFormValues>,
-    rows: FieldArrayWithId<DeliveryItemsFormValues, "items", "id">[],
-    onFormSubmit: ReturnType<typeof form.handleSubmit>,
+    sections: {
+      tableForm: UseFormReturn<DeliveryItemsFormValues>;
+      rows: FieldArrayWithId<DeliveryItemsFormValues, "items", "id">[];
+      countSavedAccepted: boolean;
+    }[],
+    onFormSubmit: () => void,
     isSaving: boolean,
-    countSavedAccepted: boolean,
   ) => (
-    <Form {...tableForm}>
-      <form onSubmit={onFormSubmit} className="space-y-6">
-        <div className="rounded-md border border-gray-200 bg-white shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-gray-100">
-                <TableRow className="divide-x divide-gray-200">
-                  <TableHead
-                    colSpan={3}
-                    className="text-xs font-semibold text-center border-b"
-                  >
-                    {t("eaushadhi")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[280px] text-xs font-semibold"
-                  >
-                    {t("product_knowledge")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[100px] text-xs font-semibold"
-                  >
-                    {t("requested_qty")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[88px] text-xs font-semibold whitespace-normal"
-                  >
-                    {t("dvdms_dispatched_qty")}
-                  </TableHead>
-                  <TableHead
-                    colSpan={3}
-                    className="text-xs font-semibold text-center border-b"
-                  >
-                    {t("received_qty")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[100px] text-xs font-semibold"
-                  >
-                    {t("receipt_shortage")}
-                  </TableHead>
-                  <TableHead
-                    rowSpan={2}
-                    className="min-w-[92px] text-xs font-semibold whitespace-normal"
-                  >
-                    {t("remaining_qty_to_fulfill")}
-                  </TableHead>
-                </TableRow>
-                <TableRow className="divide-x divide-gray-200">
-                  <TableHead className="min-w-[180px] text-xs font-semibold">
-                    {t("drug")}
-                  </TableHead>
-                  <TableHead className="min-w-[120px] text-xs font-semibold">
-                    {t("batch")}
-                  </TableHead>
-                  <TableHead className="min-w-[112px] text-xs font-semibold border-r">
-                    {t("expiry")}
-                  </TableHead>
-                  <TableHead className="min-w-[100px] text-xs font-semibold">
-                    {t("total")}
-                  </TableHead>
-                  <TableHead className="min-w-[100px] text-xs font-semibold">
-                    {t("good")}
-                  </TableHead>
-                  <TableHead className="min-w-[100px] text-xs font-semibold border-r">
-                    {t("damaged")}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+    <>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onFormSubmit();
+        }}
+        className="space-y-6"
+      >
+        <Table columnBorders>
+          <TableHeader>
+            <TableRow>
+              <TableHead colSpan={3} className="text-center border-b">
+                {t("eaushadhi")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[280px]">
+                {t("product_knowledge")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[100px]">
+                {t("requested_qty")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[88px] whitespace-normal">
+                {t("dvdms_dispatched_qty")}
+              </TableHead>
+              <TableHead colSpan={3} className="text-center border-b">
+                {t("received_qty")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[100px]">
+                {t("receipt_shortage")}
+              </TableHead>
+              <TableHead rowSpan={2} className="min-w-[92px] whitespace-normal">
+                {t("remaining_qty_to_fulfill")}
+              </TableHead>
+            </TableRow>
+            <TableRow>
+              <TableHead className="min-w-[180px]">{t("drug")}</TableHead>
+              <TableHead className="min-w-[120px]">{t("batch")}</TableHead>
+              <TableHead className="min-w-[112px] border-r">
+                {t("expiry")}
+              </TableHead>
+              <TableHead className="min-w-[100px]">{t("total")}</TableHead>
+              <TableHead className="min-w-[100px]">{t("good")}</TableHead>
+              <TableHead className="min-w-[100px] border-r">
+                {t("damaged")}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="text-sm">
+            {sections.map(({ tableForm, rows, countSavedAccepted }) => (
+              <Form key={tableForm === form ? "new" : "saved"} {...tableForm}>
                 {groupFormRows(rows).flatMap(({ recordItemId, members }) =>
                   members.map(({ field, index }) => (
                     <DeliveryItemRow
@@ -1402,59 +1614,68 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                     />
                   )),
                 )}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-        <div className="flex justify-end">
+              </Form>
+            ))}
+          </TableBody>
+        </Table>
+        <div className="flex justify-end gap-3">
           <Button type="submit" disabled={isSaving}>
             {isSaving && <Loader2Icon className="size-4 animate-spin" />}
-            {isSaving ? t("saving") : t("save")}
+            {t("save")}
             <ShortcutBadge actionId="submit-action" />
           </Button>
         </div>
       </form>
-    </Form>
+    </>
   );
 
   const isLoadingContext =
     isRecordOrderLoading || isOutwardLoading || isRecordInwardsLoading;
 
+  // Held only until the first content frame, so a later partial-failure reload cannot bring it back.
+  const isSkeleton =
+    isLoadingContext ||
+    isLoadingItems ||
+    !isFresh ||
+    !hasSeeded ||
+    (isAutoEditLoading && !contentShownRef.current);
+  if (!isSkeleton) contentShownRef.current = true;
+
   return (
-    <div className="md:px-6 py-0 min-w-0">
-      <div className="container mx-auto max-w-6xl">
-        <div className="flex flex-wrap items-start gap-4 mb-6">
-          <BackButton
-            size="icon"
-            className="shrink-0"
-            fallback={dvdmsRecordPath(
-              facilityId,
-              locationId,
-              requestOrderId,
-              recordOrderId,
-            )}
-          >
-            <ChevronLeftIcon className="size-4" />
-            <span className="sr-only">{t("back")}</span>
-          </BackButton>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold text-gray-900">
-              {t("add_delivery_items")}
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              {t("add_delivery_items_description")}
-            </p>
+    <div className="py-4 min-w-0">
+      <div className="space-y-6">
+        <div className="flex flex-wrap lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <BackButton
+              size="icon"
+              variant="outline"
+              className="shrink-0"
+              fallback={dvdmsRecordPath(
+                facilityId,
+                locationId,
+                requestOrderId,
+                recordOrderId,
+              )}
+            >
+              <ChevronLeftIcon className="size-4" />
+              <span className="sr-only">{t("back")}</span>
+            </BackButton>
+            <div className="min-w-0">
+              <h4>{t("add_delivery_items")}</h4>
+              <p className="text-sm text-gray-700">
+                {t("add_delivery_items_description")}
+              </p>
+            </div>
           </div>
-          {canEditSavedItems && !isEditingSaved && (
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!isSkeleton && canEditSavedItems && !isEditingSaved && (
               <Button
                 type="button"
                 variant="outline"
-                className="flex-1 sm:flex-none"
-                onClick={() => startEditMutation.mutate()}
+                onClick={() => startEditMutation.mutate(savedItemsKey)}
                 disabled={
                   startEditMutation.isPending ||
-                  approveDeliveryMutation.isPending
+                  completeRecordDeliveryMutation.isPending
                 }
               >
                 {startEditMutation.isPending ? (
@@ -1465,41 +1686,20 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
                 {t("edit")}
                 <ShortcutBadge actionId="edit-order" />
               </Button>
-            </div>
-          )}
-          {hasFailedAcknowledgement && (
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1 sm:flex-none"
-                onClick={() => retryAcknowledgementMutation.mutate()}
-                disabled={retryAcknowledgementMutation.isPending}
-              >
-                <RefreshCw
-                  className={cn(
-                    "size-4",
-                    retryAcknowledgementMutation.isPending && "animate-spin",
-                  )}
-                />
-                {retryAcknowledgementMutation.isPending
-                  ? t("retrying")
-                  : t("retry_acknowledgement")}
-              </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
-        {isLoadingContext || isLoadingItems ? (
+        {isSkeleton ? (
           <div className="space-y-4">
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-64 w-full" />
           </div>
         ) : (
           <>
-            <Card className="mb-4">
-              <CardContent className="space-y-1 p-6">
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
+            <Card>
+              <CardContent className="space-y-1 p-4">
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                   <div>
                     <label className="text-sm font-medium text-gray-700">
                       {t("deliver_to")}
@@ -1608,290 +1808,283 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
               </CardContent>
             </Card>
 
-            {savedItems.length > 0 && (
-              <Card className="mb-4 py-4 rounded-md">
-                <CardContent className="space-y-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-gray-900">
+            {savedItems.length > 0 &&
+              !isSavedShownInForm &&
+              !(
+                isSettling &&
+                settlingFromEditRef.current &&
+                fields.length > 0 &&
+                !showEditTable
+              ) && (
+                <div className="space-y-3">
+                  <div className={showEditTable ? "hidden" : undefined}>
+                    <h3 className="text-base font-semibold text-gray-950">
                       {t("items_already_added")}
-                    </h2>
+                    </h3>
                     <p className="text-sm text-gray-500">
                       {t("items_already_added_description")}
                     </p>
                   </div>
-                  {isEditingSaved ? (
-                    renderItemsForm(
-                      editForm,
-                      editFields,
-                      onSaveEdit,
-                      saveEditMutation.isPending,
-                      false,
-                    )
-                  ) : (
-                    <div className="rounded-md border border-gray-200 bg-white overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <Table>
-                          <TableHeader className="bg-gray-100">
-                            <TableRow className="divide-x divide-gray-200">
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[170px] text-xs font-semibold"
-                              >
-                                {t("drug")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold"
-                              >
-                                {t("batch")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold"
-                              >
-                                {t("expiry")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[280px] text-xs font-semibold"
-                              >
-                                {t("product_knowledge")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold text-right"
-                              >
-                                {t("requested_qty")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[88px] text-xs font-semibold text-right whitespace-normal"
-                              >
-                                {t("dvdms_dispatched_qty")}
-                              </TableHead>
-                              <TableHead
-                                colSpan={3}
-                                className="text-xs font-semibold text-center border-b"
-                              >
-                                {t("received_qty")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold text-right"
-                              >
-                                {t("receipt_shortage")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="min-w-[92px] text-xs font-semibold text-right whitespace-normal"
-                              >
-                                {t("remaining_qty_to_fulfill")}
-                              </TableHead>
-                              <TableHead
-                                rowSpan={2}
-                                className="text-xs font-semibold"
-                              >
-                                {t("status")}
-                              </TableHead>
-                            </TableRow>
-                            <TableRow className="divide-x divide-gray-200">
-                              <TableHead className="text-xs font-semibold text-right">
-                                {t("total")}
-                              </TableHead>
-                              <TableHead className="text-xs font-semibold text-right">
-                                {t("good")}
-                              </TableHead>
-                              <TableHead className="text-xs font-semibold text-right">
-                                {t("damaged")}
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {savedItemGroups.flatMap((group) =>
-                              group.map((item, indexInGroup) => {
-                                const inwardItem = inwardItemById.get(
-                                  item.inward_record_item.id,
-                                );
-                                const remaining =
-                                  indexInGroup === 0
-                                    ? remainingToFulfillOf(group)
-                                    : undefined;
+                  <div className="space-y-4">
+                    {showEditTable ? (
+                      renderItemsForm(
+                        [
+                          ...(isEditingSaved
+                            ? [
+                                {
+                                  tableForm: editForm,
+                                  rows: editFields,
+                                  countSavedAccepted: false,
+                                },
+                              ]
+                            : []),
+                          ...(fields.length > 0
+                            ? [
+                                {
+                                  tableForm: form,
+                                  rows: fields,
+                                  countSavedAccepted: true,
+                                },
+                              ]
+                            : []),
+                        ],
+                        onSaveAll,
+                        saveEditMutation.isPending ||
+                          isProcessing ||
+                          isSavingAll,
+                      )
+                    ) : (
+                      <Table columnBorders>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead rowSpan={2} className="min-w-[170px]">
+                              {t("drug")}
+                            </TableHead>
+                            <TableHead rowSpan={2}>{t("batch")}</TableHead>
+                            <TableHead rowSpan={2}>{t("expiry")}</TableHead>
+                            <TableHead rowSpan={2} className="min-w-[280px]">
+                              {t("product_knowledge")}
+                            </TableHead>
+                            <TableHead rowSpan={2}>
+                              {t("requested_qty")}
+                            </TableHead>
+                            <TableHead
+                              rowSpan={2}
+                              className="min-w-[88px] whitespace-normal"
+                            >
+                              {t("dvdms_dispatched_qty")}
+                            </TableHead>
+                            <TableHead
+                              colSpan={3}
+                              className="text-center border-b"
+                            >
+                              {t("received_qty")}
+                            </TableHead>
+                            <TableHead rowSpan={2}>
+                              {t("receipt_shortage")}
+                            </TableHead>
+                            <TableHead
+                              rowSpan={2}
+                              className="min-w-[92px] whitespace-normal"
+                            >
+                              {t("remaining_qty_to_fulfill")}
+                            </TableHead>
+                            <TableHead rowSpan={2}>{t("status")}</TableHead>
+                          </TableRow>
+                          <TableRow>
+                            <TableHead>{t("total")}</TableHead>
+                            <TableHead>{t("good")}</TableHead>
+                            <TableHead>{t("damaged")}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody className="text-sm">
+                          {savedItemGroups.flatMap((group) =>
+                            group.map((item, indexInGroup) => {
+                              const inwardItem = inwardItemById.get(
+                                item.inward_record_item.id,
+                              );
+                              const remaining =
+                                indexInGroup === 0
+                                  ? remainingToFulfillOf(group)
+                                  : undefined;
 
-                                return (
-                                  <TableRow
-                                    key={item.id}
-                                    className="divide-x divide-gray-200"
-                                  >
-                                    {indexInGroup === 0 && (
-                                      <TableCell
-                                        rowSpan={group.length}
-                                        className="p-2 text-sm text-gray-900"
-                                      >
-                                        <div className="flex flex-col whitespace-normal">
-                                          <span>
-                                            {item.inward_record_item
-                                              .item_name || "—"}
-                                          </span>
-                                          {inwardItem?.drug_id && (
-                                            <span className="text-xs text-gray-500">
-                                              {t("drug_id")}:{" "}
-                                              {inwardItem.drug_id}
-                                            </span>
-                                          )}
-                                        </div>
-                                      </TableCell>
-                                    )}
-                                    <TableCell className="p-2 text-sm text-gray-900 whitespace-nowrap">
-                                      <div className="flex flex-col">
+                              return (
+                                <TableRow
+                                  key={item.id}
+                                  className="divide-x divide-gray-200"
+                                >
+                                  {indexInGroup === 0 && (
+                                    <TableCell rowSpan={group.length}>
+                                      <div className="flex flex-col whitespace-normal">
                                         <span>
-                                          {item.inward_record_item
-                                            .batch_number || "—"}
+                                          {item.inward_record_item.item_name ||
+                                            "—"}
                                         </span>
-                                        {(() => {
-                                          const unit = inwardItem?.drug_id
-                                            ? unitForDrugId(inwardItem.drug_id)
-                                            : undefined;
-                                          return unit ? (
-                                            <span className="text-xs text-gray-500">
-                                              {t("pack")}: {unit.gstrUnitName} (
-                                              {packSizeOf(unit)})
-                                            </span>
-                                          ) : null;
-                                        })()}
+                                        {inwardItem?.drug_id && (
+                                          <span className="text-xs text-gray-500">
+                                            {t("drug_id")}: {inwardItem.drug_id}
+                                          </span>
+                                        )}
                                       </div>
                                     </TableCell>
-                                    <TableCell className="p-2 text-sm text-gray-900 whitespace-nowrap">
-                                      {formatDate(
-                                        item.inward_record_item.expiry_date,
-                                      )}
-                                    </TableCell>
-                                    <TableCell className="p-2 text-sm text-gray-900">
-                                      {item.product_knowledge?.name || "—"}
-                                    </TableCell>
-                                    {indexInGroup === 0 && (
-                                      <TableCell
-                                        rowSpan={group.length}
-                                        className="p-2 text-sm text-right tabular-nums"
-                                      >
-                                        {requestedQuantityForInwardItem(
-                                          item.inward_record_item.id,
-                                        ) ?? "—"}
-                                      </TableCell>
+                                  )}
+                                  <TableCell className="whitespace-nowrap">
+                                    <div className="flex flex-col">
+                                      <span>
+                                        {item.inward_record_item.batch_number ||
+                                          "—"}
+                                      </span>
+                                      {(() => {
+                                        const unit = inwardItem?.drug_id
+                                          ? unitForDrugId(inwardItem.drug_id)
+                                          : undefined;
+                                        return unit ? (
+                                          <span className="text-xs text-gray-500">
+                                            {t("pack")}: {unit.gstrUnitName} (
+                                            {packSizeOf(unit)})
+                                          </span>
+                                        ) : null;
+                                      })()}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="whitespace-nowrap">
+                                    {formatDate(
+                                      item.inward_record_item.expiry_date,
                                     )}
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {item.quantity_dispatched != null
-                                        ? toQuantity(item.quantity_dispatched)
-                                        : "—"}
+                                  </TableCell>
+                                  <TableCell>
+                                    {/* Nothing received means no CARE product, so fall back to the drug's mapped one. */}
+                                    {item.product_knowledge?.name ||
+                                      (inwardItem?.drug_id
+                                        ? productKnowledgeByDrugId.get(
+                                            inwardItem.drug_id,
+                                          )?.name
+                                        : undefined) ||
+                                      "—"}
+                                  </TableCell>
+                                  {indexInGroup === 0 && (
+                                    <TableCell rowSpan={group.length}>
+                                      {requestedQuantityForInwardItem(
+                                        item.inward_record_item.id,
+                                      ) ?? "—"}
                                     </TableCell>
-                                    {/* Physically received — good plus damaged. */}
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {toQuantity(item.quantity_accepted) +
-                                        toQuantity(item.quantity_damaged)}
-                                    </TableCell>
+                                  )}
+                                  <TableCell>
+                                    {item.quantity_dispatched != null
+                                      ? toQuantity(item.quantity_dispatched)
+                                      : "—"}
+                                  </TableCell>
+                                  {/* Physically received — good plus damaged. */}
+                                  <TableCell>
+                                    {toQuantity(item.quantity_accepted) +
+                                      toQuantity(item.quantity_damaged)}
+                                  </TableCell>
+                                  <TableCell
+                                    className={cn(
+                                      toQuantity(item.quantity_accepted) > 0 &&
+                                        "font-semibold text-green-700",
+                                    )}
+                                  >
+                                    {item.quantity_accepted != null
+                                      ? toQuantity(item.quantity_accepted)
+                                      : "—"}
+                                  </TableCell>
+                                  <TableCell>
+                                    {item.quantity_damaged != null
+                                      ? toQuantity(item.quantity_damaged)
+                                      : "—"}
+                                  </TableCell>
+                                  {/* Shortage — damaged plus missing, derived
+                                      the same way the items form shows it. */}
+                                  <TableCell>{shortageOf(item)}</TableCell>
+                                  {/* What the order still needs: requested
+                                        less what came in good condition. */}
+                                  {indexInGroup === 0 && (
                                     <TableCell
+                                      rowSpan={group.length}
                                       className={cn(
-                                        "p-2 text-sm text-right tabular-nums",
-                                        toQuantity(item.quantity_accepted) >
-                                          0 && "font-semibold text-green-700",
+                                        !!remaining &&
+                                          "font-semibold text-red-700",
                                       )}
                                     >
-                                      {item.quantity_accepted != null
-                                        ? toQuantity(item.quantity_accepted)
-                                        : "—"}
+                                      {remaining ?? "—"}
                                     </TableCell>
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {item.quantity_damaged != null
-                                        ? toQuantity(item.quantity_damaged)
-                                        : "—"}
-                                    </TableCell>
-                                    {/* Shortage — damaged plus missing, derived
-                                      the same way the items form shows it. */}
-                                    <TableCell className="p-2 text-sm text-right tabular-nums">
-                                      {shortageOf(item)}
-                                    </TableCell>
-                                    {/* What the order still needs: requested
-                                        less what came in good condition. */}
-                                    {indexInGroup === 0 && (
-                                      <TableCell
-                                        rowSpan={group.length}
-                                        className={cn(
-                                          "p-2 text-sm text-right tabular-nums",
-                                          !!remaining &&
-                                            "font-semibold text-red-700",
-                                        )}
-                                      >
-                                        {remaining ?? "—"}
-                                      </TableCell>
-                                    )}
-                                    <TableCell className="p-2">
-                                      <Badge
-                                        className="rounded-sm"
-                                        variant={
-                                          RECORD_DELIVERY_ITEM_STATUS_VARIANTS[
-                                            item.status
-                                          ] ?? "secondary"
-                                        }
-                                      >
-                                        {t(
-                                          RECORD_DELIVERY_ITEM_STATUS_LABELS[
-                                            item.status
-                                          ] ?? item.status,
-                                        )}
-                                      </Badge>
-                                    </TableCell>
-                                  </TableRow>
-                                );
-                              }),
-                            )}
-                          </TableBody>
-                        </Table>
+                                  )}
+                                  <TableCell>
+                                    <Badge
+                                      variant={
+                                        RECORD_DELIVERY_ITEM_STATUS_VARIANTS[
+                                          item.status
+                                        ] ?? "secondary"
+                                      }
+                                    >
+                                      {t(
+                                        RECORD_DELIVERY_ITEM_STATUS_LABELS[
+                                          item.status
+                                        ] ?? item.status,
+                                      )}
+                                    </Badge>
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            }),
+                          )}
+                        </TableBody>
+                      </Table>
+                    )}
+                    {isAcknowledging && (
+                      <div className="flex justify-end">
+                        <Button type="button" disabled>
+                          <Loader2Icon className="size-4 animate-spin" />
+                          {t("record_delivery_acknowledging")}
+                        </Button>
                       </div>
-                    </div>
-                  )}
-                  {canApproveDelivery && !isEditingSaved && (
-                    <div className="flex flex-col gap-2 justify-between bg-white p-2 border border-gray-200 rounded-md sm:flex-row sm:items-center">
-                      <div className="flex flex-col gap-2">
-                        <p className="font-bold">
-                          {t("review_and_complete_delivery")}
-                        </p>
-                        <span className="text-sm text-gray-500">
-                          {t("review_and_complete_delivery_description")}
-                        </span>
-                      </div>
-                      <div className="flex flex-col-reverse gap-2 shrink-0 sm:flex-row">
+                    )}
+                    {isCareFailure && !isAcknowledging && (
+                      <p className="text-right text-sm text-red-600">
+                        {t(dvdmsErrorKey(acknowledgementError))}
+                      </p>
+                    )}
+                    {canCompleteRecordDelivery && !isEditingSaved && (
+                      <div className="flex justify-end">
                         <Button
                           type="button"
-                          onClick={() => approveDeliveryMutation.mutate()}
+                          onClick={() =>
+                            completeRecordDeliveryMutation.mutate()
+                          }
                           disabled={
-                            approveDeliveryMutation.isPending ||
+                            completeRecordDeliveryMutation.isPending ||
                             startEditMutation.isPending
                           }
                         >
-                          {approveDeliveryMutation.isPending && (
+                          {completeRecordDeliveryMutation.isPending && (
                             <Loader2Icon className="size-4 animate-spin" />
                           )}
-                          {approveDeliveryMutation.isPending
-                            ? t("saving")
-                            : t("mark_as_completed")}
+                          {t("mark_as_completed")}
                           <ShortcutBadge actionId="mark-as" />
                         </Button>
                       </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+                    )}
+                  </div>
+                </div>
+              )}
 
-            {fields.length > 0 && (
-              <Card className="bg-gray-50 py-4 rounded-md">
-                <CardContent className="space-y-4">
-                  {renderItemsForm(form, fields, onSubmit, isProcessing, true)}
-                </CardContent>
-              </Card>
+            {fields.length > 0 && !showEditTable && (
+              <div className="space-y-4">
+                {renderItemsForm(
+                  [{ tableForm: form, rows: fields, countSavedAccepted: true }],
+                  onSubmit,
+                  isProcessing,
+                )}
+              </div>
             )}
           </>
         )}
       </div>
+      <IssueChangedDialog
+        stage={issueChanged.stage}
+        onClose={issueChanged.dismiss}
+      />
     </div>
   );
 };

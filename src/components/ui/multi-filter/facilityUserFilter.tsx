@@ -1,43 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, User } from "lucide-react";
-import { useState } from "react";
+import { User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { apis } from "@/apis";
 import { I18N_NAMESPACE } from "@/lib/constants";
+import { formatName } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
-import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 
+import { FilterChoiceItem } from "./filterChoiceItem";
 import FilterHeader from "./filterHeader";
+import {
+  FilterMenuList,
+  FilterMenuSearch,
+  useFilterMenuSearch,
+} from "./filterMenuSearch";
+import { FilterMenuLabel, FilterMenuSeparator } from "./filterSurface";
 import { FilterConfig, FilterUser, FilterValues } from "./utils/Utils";
-
-const formatName = (user: FilterUser) =>
-  `${user.first_name} ${user.last_name}`.trim() || user.username;
-
-const Avatar = ({ user }: { user: FilterUser }) => (
-  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-100 text-[10px] font-medium uppercase text-primary-800">
-    {formatName(user).slice(0, 1)}
-  </span>
-);
 
 function FacilityUserFilterDropdown({
   selectedUsers,
   onUsersChange,
   facilityId,
+  onBack,
 }: {
   selectedUsers: FilterUser[];
   onUsersChange: (users: FilterUser[]) => void;
   facilityId: string;
+  onBack?: () => void;
 }) {
-  const [search, setSearch] = useState("");
+  const { search } = useFilterMenuSearch();
+  const debouncedSearch = useDebounce(search, 300);
   const { t } = useTranslation(I18N_NAMESPACE);
   const { data: currentUser } = useQuery({
     queryKey: ["dvdms_current_user"],
     queryFn: () => apis.users.current(),
   });
-  const debouncedSearch = useDebounce(search, 300);
 
   // Fetch facility users
   const { data: usersData, isLoading } = useQuery({
@@ -50,17 +48,6 @@ function FacilityUserFilterDropdown({
     enabled: !!facilityId,
   });
 
-  const handleUserToggle = (user: FilterUser) => {
-    const isSelected = selectedUsers.some((u) => u.id === user.id);
-    if (isSelected) {
-      // Deselect if already selected
-      onUsersChange([]);
-    } else {
-      // Single selection - replace any existing selection
-      onUsersChange([user]);
-    }
-  };
-
   // Filter users: current user first (if not searching), then others
   const allUsers = usersData?.results || [];
 
@@ -69,62 +56,51 @@ function FacilityUserFilterDropdown({
 
   // Separate users: selected first, then current user (if not selected), then others
   const selectedUserIds = new Set(selectedUsers.map((u) => u.id));
-  const nonSelectedUsers = allUsers.filter((u) => !selectedUserIds.has(u.id));
+  const availableUsers = allUsers
+    .filter(
+      (u) => !selectedUserIds.has(u.id) && (search || u.id !== currentUser?.id),
+    )
+    .sort((a, b) => {
+      if (a.id === currentUser?.id) return -1;
+      if (b.id === currentUser?.id) return 1;
+      return formatName(a).localeCompare(formatName(b));
+    });
 
-  // Sort non-selected: current user first, then alphabetically
-  const sortedNonSelectedUsers = nonSelectedUsers.sort((a, b) => {
-    if (a.id === currentUser?.id) return -1;
-    if (b.id === currentUser?.id) return 1;
-    return formatName(a).localeCompare(formatName(b));
-  });
+  const renderUser = (user: FilterUser, mine = false) => (
+    <FilterChoiceItem
+      key={user.id}
+      checked={selectedUserIds.has(user.id)}
+      onChoose={() => onUsersChange([user])}
+    >
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-100 text-[10px] font-medium uppercase text-primary-800">
+        {formatName(user).slice(0, 1)}
+      </span>
+      <span className="truncate">
+        {mine ? t("mine") : formatName(user)}
+        {!mine && user.id === currentUser?.id && (
+          <span className="ms-1 text-xs text-muted-foreground">
+            ({t("me")})
+          </span>
+        )}
+      </span>
+    </FilterChoiceItem>
+  );
 
   return (
     <div>
       <div className="p-3 border-b">
-        <Input
+        <FilterMenuSearch
           placeholder={t("search_users_placeholder")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.stopPropagation()}
-          className="h-8 text-base sm:text-sm"
+          onBack={onBack}
         />
       </div>
-      <div className="p-3 max-h-[30vh] overflow-y-auto">
+      <FilterMenuList className="p-3 max-h-[30vh] overflow-y-auto">
         {/* Selected Users */}
         {selectedUsers.length > 0 && (
           <>
-            <div className="px-2 py-1 text-xs font-medium text-gray-500 uppercase tracking-wide">
-              {t("selected")}
-            </div>
-            {selectedUsers.map((user) => (
-              <DropdownMenuItem
-                key={user.id}
-                onSelect={(e) => {
-                  e.preventDefault();
-                  handleUserToggle(user);
-                }}
-                className="flex items-center gap-2 px-2 py-1 cursor-pointer"
-              >
-                <Checkbox
-                  checked={true}
-                  className="data-[state=checked]:border-primary-700 text-white"
-                />
-                <div className="flex items-center gap-2 max-w-xs truncate">
-                  <Avatar user={user} />
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-sm truncate">
-                      {formatName(user)}
-                      {user.id === currentUser?.id && (
-                        <span className="text-xs text-gray-500 ml-1">
-                          ({t("me")})
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              </DropdownMenuItem>
-            ))}
-            <div className="my-2 border-t border-gray-200" />
+            <FilterMenuLabel>{t("selected")}</FilterMenuLabel>
+            {selectedUsers.map((user) => renderUser(user))}
+            <FilterMenuSeparator />
           </>
         )}
 
@@ -133,65 +109,23 @@ function FacilityUserFilterDropdown({
           !selectedUserIds.has(currentUser?.id ?? "") &&
           currentUserInList && (
             <>
-              <div className="px-2 py-1 text-xs font-medium text-gray-500 uppercase tracking-wide">
-                {t("quick_select")}
-              </div>
-              <DropdownMenuItem
-                onSelect={(e) => {
-                  e.preventDefault();
-                  handleUserToggle(currentUserInList);
-                }}
-                className="flex items-center gap-2 px-2 py-1 cursor-pointer"
-              >
-                <Checkbox checked={false} className="h-4 w-4" />
-                <div className="flex items-center gap-2">
-                  <Avatar user={currentUserInList} />
-                  <span className="text-sm font-medium">{t("mine")}</span>
-                </div>
-              </DropdownMenuItem>
-              <div className="my-2 border-t border-gray-200" />
+              <FilterMenuLabel>{t("quick_select")}</FilterMenuLabel>
+              {renderUser(currentUserInList, true)}
+              <FilterMenuSeparator />
             </>
           )}
 
         {/* Available Users */}
-        {sortedNonSelectedUsers.length > 0 && (
+        {availableUsers.length > 0 && (
           <>
-            <div className="px-2 py-1 text-xs font-medium text-gray-500 uppercase tracking-wide">
-              {t("available_users")}
-            </div>
-            {sortedNonSelectedUsers
-              .filter((u) => search || u.id !== currentUser?.id)
-              .map((user) => (
-                <DropdownMenuItem
-                  key={user.id}
-                  onSelect={(e) => {
-                    e.preventDefault();
-                    handleUserToggle(user);
-                  }}
-                  className="flex items-center gap-2 px-2 py-1 cursor-pointer"
-                >
-                  <Checkbox checked={false} className="h-4 w-4" />
-                  <div className="flex items-center gap-2 max-w-xs truncate">
-                    <Avatar user={user} />
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm truncate">
-                        {formatName(user)}
-                        {user.id === currentUser?.id && (
-                          <span className="text-xs text-gray-500 ml-1">
-                            ({t("me")})
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </DropdownMenuItem>
-              ))}
+            <FilterMenuLabel>{t("available_users")}</FilterMenuLabel>
+            {availableUsers.map((user) => renderUser(user))}
           </>
         )}
 
         {isLoading && (
           <div className="px-2 py-4 text-sm text-gray-500 text-center flex items-center justify-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner className="h-4 w-4 animate-spin" />
             {t("loading")}
           </div>
         )}
@@ -201,7 +135,7 @@ function FacilityUserFilterDropdown({
             {t("no_users_found")}
           </div>
         )}
-      </div>
+      </FilterMenuList>
     </div>
   );
 }
@@ -211,12 +145,14 @@ export default function RenderFacilityUserFilter({
   selectedUsers,
   onFilterChange,
   handleBack,
+  handleClose,
   facilityId,
 }: {
   filter: FilterConfig;
   selectedUsers: FilterUser[];
   onFilterChange: (filterKey: string, values: FilterValues) => void;
   handleBack?: () => void;
+  handleClose?: () => void;
   facilityId?: string;
 }) {
   const { t } = useTranslation(I18N_NAMESPACE);
@@ -231,13 +167,21 @@ export default function RenderFacilityUserFilter({
 
   return (
     <div className="p-0">
-      {handleBack && <FilterHeader label={filter.label} onBack={handleBack} />}
+      {(handleBack || handleClose) && (
+        <FilterHeader
+          label={t(filter.label)}
+          icon={filter.icon}
+          onBack={handleBack}
+          onClose={handleClose}
+        />
+      )}
       <FacilityUserFilterDropdown
         selectedUsers={selectedUsers}
         onUsersChange={(users) => {
           onFilterChange(filter.key, users);
         }}
         facilityId={facilityId}
+        onBack={handleBack}
       />
     </div>
   );

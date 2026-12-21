@@ -138,6 +138,11 @@ export enum DvdmsErrorCode {
   rejected = "DVDMS_REJECTED",
   /** The failure was on our side. */
   internal = "INTERNAL_ERROR",
+  /** DVDMS changed an issue; the entries for the changed items were cleared. Stays until they are entered again. */
+  issueChanged = "ISSUE_CHANGED",
+  /** DVDMS accepted the acknowledgement but CARE could not add the stock; completing again retries only that. */
+  careCompletionFailed = "CARE_COMPLETION_FAILED",
+  /** DVDMS changed an issue whose stock was already added; nothing was changed. */
 }
 
 export const DVDMS_ERROR_KEYS: Record<string, string> = {
@@ -161,6 +166,16 @@ export const DVDMS_ERROR_KEYS: Record<string, string> = {
   acknowledge_issue_INTERNAL_ERROR:
     "dvdms_error_acknowledge_issue_internal_error",
   INTERNAL_ERROR: "dvdms_error_internal_error",
+  CARE_COMPLETION_FAILED: "dvdms_error_care_completion_failed",
+  ACKNOWLEDGEMENT_IN_PROGRESS: "dvdms_error_acknowledgement_in_progress",
+  DELIVERY_NOT_EDITABLE: "dvdms_error_delivery_not_editable",
+  ITEMS_NOT_ENTERED: "dvdms_error_items_not_entered",
+  DELIVERY_ALREADY_RECEIVED: "dvdms_error_delivery_already_received",
+  RECORD_ITEM_ALREADY_HAS_DELIVERY:
+    "dvdms_error_record_item_already_has_delivery",
+  INVALID_RECORD_DELIVERY_STATUS: "dvdms_error_invalid_record_delivery_status",
+  RECORD_ITEM_DELIVERY_NOT_DRAFT: "dvdms_error_record_item_delivery_not_draft",
+  OUTWARDS_RECORD_NOT_FOUND: "dvdms_error_outwards_record_not_found",
 };
 
 /**
@@ -239,16 +254,6 @@ export const RECORD_INWARD_STATUS_LABELS: Record<RecordInwardStatus, string> = {
   [RecordInwardStatus.fetched]: "fetched",
 };
 
-/** The outcome of the last DVDMS sync against an issue. */
-export interface RecordInwardSyncLog {
-  id: string;
-  sync_type: DvdmsSyncType;
-  request_status: DvdmsSyncRequestStatus;
-  http_status_code: number | null;
-  retry_count: number;
-  error_detail: string | null;
-}
-
 export interface RecordInward {
   id: string;
   eaushadhi_issue_no: string;
@@ -257,7 +262,6 @@ export interface RecordInward {
   outward_record: string;
   eaushadhi_indent_no: string | null;
   sync_log_id: string | null;
-  sync_log: RecordInwardSyncLog | null;
   /** Populated when the last DVDMS sync against this issue failed. */
   meta?: DvdmsSyncMeta | null;
 }
@@ -297,7 +301,7 @@ export const RECORD_DELIVERY_STATUS_VARIANTS: Record<
   RequestOrderBadgeVariant
 > = {
   [RecordDeliveryStatus.pending]: "yellow",
-  [RecordDeliveryStatus.in_progress]: "indigo",
+  [RecordDeliveryStatus.in_progress]: "blue",
   [RecordDeliveryStatus.received]: "green",
   [RecordDeliveryStatus.acknowledged]: "green",
   [RecordDeliveryStatus.acknowledgement_failed]: "destructive",
@@ -320,8 +324,7 @@ export const isRecordDeliveryReceived = (
   status?: RecordDeliveryStatus,
 ): boolean =>
   status === RecordDeliveryStatus.received ||
-  status === RecordDeliveryStatus.acknowledged ||
-  status === RecordDeliveryStatus.acknowledgement_failed;
+  status === RecordDeliveryStatus.acknowledged;
 
 export interface RecordDeliveryPayload {
   delivery_order: string;
@@ -337,7 +340,7 @@ export interface RecordDeliveryOrder {
   id: string;
   name: string;
   destination: string;
-  supplier: string;
+  supplier: string | null;
 }
 
 export interface RecordDeliveryRecordOrder {
@@ -365,8 +368,8 @@ export interface RecordDelivery {
 
 export enum RecordDeliveryItemStatus {
   draft = "draft",
-  active = "ACTIVE",
-  reversed = "REVERSED",
+  active = "active",
+  reversed = "reversed",
 }
 
 export const RECORD_DELIVERY_ITEM_STATUS_VARIANTS: Record<
@@ -463,22 +466,4 @@ export interface RecordDeliveryItem {
 
 export interface RecordDeliveryDetail extends RecordDelivery {
   items: RecordDeliveryItem[];
-  /** Populated when acknowledging this delivery to DVDMS failed. */
-  meta?: DvdmsSyncMeta | null;
 }
-
-export interface RecordDeliveryItemPayload {
-  inward_record_item: string;
-  supply_delivery: string;
-  quantity_dispatched: number;
-  quantity_accepted: number;
-  quantity_damaged: number;
-  quantity_short: number;
-}
-
-export type RecordDeliveryItemUpdatePayload = Partial<{
-  quantity_accepted: number;
-  quantity_damaged: number;
-  quantity_short: number;
-  status: string;
-}>;

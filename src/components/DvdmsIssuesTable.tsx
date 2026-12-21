@@ -1,7 +1,7 @@
-import { FC } from "react";
+import { useNavigate } from "@/lib/navigation";
+import { FC, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { navigate } from "raviger";
 import { Eye, Loader2Icon, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -63,7 +63,15 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
   recordBasePath,
 }) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // The issue list may have been fetched before the prefill task wrote its
+  // warning; refetch on mount so the "Issue changed" popup matches this table.
+  useEffect(() => {
+    queryClient.invalidateQueries({ queryKey: ["dvdms_record_inwards"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Creates the CARE delivery order and its DVDMS record delivery in one
   // transaction, with the record order's name and supplier, then opens the
@@ -262,7 +270,7 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
   )?.id;
 
   return (
-    <Table className="min-w-[48rem]">
+    <Table columnBorders className="min-w-[48rem]">
       <TableHeader>
         <TableRow>
           <TableHead>{t("issue_no")}</TableHead>
@@ -283,19 +291,14 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
 
           return (
             <TableRow key={issue.id}>
-              <TableCell className="align-top font-semibold text-gray-950">
+              <TableCell className="font-semibold text-gray-950">
                 {issue.eaushadhi_issue_no || "—"}
               </TableCell>
-              <TableCell className="align-top">
-                {formatDate(issue.created_at)}
-              </TableCell>
-              <TableCell className="align-top">
-                {t("item_count", { count: items.length })}
-              </TableCell>
-              <TableCell className="align-top">
+              <TableCell>{formatDate(issue.created_at)}</TableCell>
+              <TableCell>{t("item_count", { count: items.length })}</TableCell>
+              <TableCell>
                 {issue.eaushadhi_issue_status ? (
                   <Badge
-                    className="rounded-sm"
                     variant={
                       RECORD_INWARD_STATUS_VARIANTS[
                         issue.eaushadhi_issue_status
@@ -312,10 +315,9 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
                   "—"
                 )}
               </TableCell>
-              <TableCell className="align-top">
+              <TableCell>
                 {deliveryStatus ? (
                   <Badge
-                    className="rounded-sm"
                     variant={
                       RECORD_DELIVERY_STATUS_VARIANTS[deliveryStatus] ??
                       "secondary"
@@ -330,11 +332,10 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
                   "—"
                 )}
               </TableCell>
-              <TableCell className="align-top">
+              <TableCell>
                 {delivery ? (
                   <Button
                     variant="outline"
-                    size="sm"
                     onClick={() =>
                       navigate(
                         `${recordBasePath}/delivery/${delivery.delivery_order.id}?issue=${issue.id}`,
@@ -345,7 +346,6 @@ const DvdmsIssuesTable: FC<DvdmsIssuesTableProps> = ({
                   </Button>
                 ) : isFetched ? (
                   <Button
-                    size="sm"
                     onClick={() => createDelivery(issue.id)}
                     disabled={
                       !instituteId || !recordOrder || isCreatingDelivery

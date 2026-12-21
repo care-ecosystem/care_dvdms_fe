@@ -1,3 +1,4 @@
+import { useNavigate } from "@/lib/navigation";
 import {
   FC,
   SyntheticEvent,
@@ -6,7 +7,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { navigate } from "raviger";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -19,7 +19,6 @@ import { apis } from "@/apis";
 import { performSuperBatchRequest } from "@/apis/query";
 import { HttpMethod } from "@/apis/types";
 import { I18N_NAMESPACE } from "@/lib/constants";
-import { goBack } from "@/lib/navigation";
 import { LocationPicker } from "@/components/LocationPicker";
 import { EaushadhiStorePicker } from "@/components/EaushadhiStorePicker";
 import { Button } from "@/components/ui/button";
@@ -49,19 +48,18 @@ import {
 } from "@/components/ui/form";
 import {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import {
-  DvdmsFacilityConfig,
-  DvdmsInstitutePayload,
-  DvdmsLookupStore,
-  DvdmsStoreMeta,
-  DvdmsSupplierMapping,
-} from "@/types/dvdms_config";
+import { DvdmsFacilityConfig, DvdmsSupplierMapping } from "@/types/dvdmsConfig";
+import { DvdmsInstitutePayload } from "@/types/dvdmsInstitute";
+import { DvdmsLookupStore } from "@/types/dvdmsLookup";
+import { DvdmsStoreMeta } from "@/types/dvdmsStore";
 import { LocationRead } from "@/types/location";
 import { Organization } from "@/types/organization";
 
@@ -82,12 +80,19 @@ const EMPTY_MAPPING: DvdmsSupplierMapping = {
   supplier_id: "",
 };
 
-type DvdmsConfigurePageProps = {
+type DvdmsConfigureSheetProps = {
   facilityId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
-const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
+const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
+  facilityId,
+  open,
+  onOpenChange,
+}) => {
   const { t } = useTranslation(I18N_NAMESPACE);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const { data: facility } = useQuery({
@@ -263,22 +268,26 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
 
       return savedInstitute;
     },
-    onSuccess: (savedInstitute) => {
+    onSuccess: async (savedInstitute) => {
+      toast.success(t("dvdms_institute_save_success"));
+      queryClient.setQueryData(["dvdms_institute", facilityId], savedInstitute);
+      // Stores are looked up with the institute's IDs, so cached ones are stale.
+      queryClient.invalidateQueries({ queryKey: ["dvdms_lookup_stores"] });
+      await Promise.all([
+        queryClient.resetQueries({
+          queryKey: ["dvdms_store_mappings", facilityId, savedInstitute.id],
+        }),
+        queryClient.resetQueries({
+          queryKey: ["dvdms_supplier_mappings", savedInstitute.id],
+        }),
+      ]);
+      // What is on screen is now saved: mark it clean so the sheet can be
+      // dismissed by an outside click again, and so the effects above refill
+      // it from the fresh data.
+      form.reset(form.getValues());
       setAreMappingsCleared(false);
       setAreIdsEdited(false);
       setRemovedStoreIds([]);
-      // Stores are looked up with the institute's IDs, so cached ones are stale.
-      queryClient.invalidateQueries({ queryKey: ["dvdms_lookup_stores"] });
-      toast.success(t("dvdms_institute_save_success"));
-      queryClient.invalidateQueries({
-        queryKey: ["dvdms_institute", facilityId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["dvdms_store_mappings", facilityId, savedInstitute.id],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["dvdms_supplier_mappings", savedInstitute.id],
-      });
     },
   });
 
@@ -311,8 +320,8 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
         supplier_id: z
           .string()
           .refine(requiredIfInstitute, t("supplier_required")),
-        store_mapping_id: z.custom<string | undefined>(),
-        supplier_mapping_id: z.custom<string | undefined>(),
+        store_mapping_id: z.custom<string | undefined>().optional(),
+        supplier_mapping_id: z.custom<string | undefined>().optional(),
       }),
       substores: z.array(
         z.object({
@@ -322,7 +331,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
             (value) => !!value,
             t("location_required"),
           ),
-          store_mapping_id: z.custom<string | undefined>(),
+          store_mapping_id: z.custom<string | undefined>().optional(),
         }),
       ),
     });
@@ -463,10 +472,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
     setIsWarningPending(false);
   };
 
-  const goBackToFacility = () => {
-    goBack(`/facility/${facilityId}/settings/general`);
-  };
-
   const [isMappingWarningOpen, setIsMappingWarningOpen] = useState(false);
 
   const save = () => {
@@ -477,7 +482,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
         eaushadhi_user_ref_id: values.eaushadhi_user_ref_id,
         eaushadhi_institute_name: values.eaushadhi_institute_name,
       },
-      showMappings ? { onSuccess: goBackToFacility } : undefined,
+      showMappings ? { onSuccess: () => onOpenChange(false) } : undefined,
     );
   };
 
@@ -501,17 +506,13 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
   const onSubmit = (e: SyntheticEvent) =>
     isWarningPending ? e.preventDefault() : submitForm(e);
 
-  const onOpenChange = (next: boolean) => {
-    if (!next) {
-      goBackToFacility();
-    }
-  };
-
   return (
-    <Sheet open onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className="w-full sm:max-w-2xl overflow-y-auto"
-        closeLabel={t("close")}
+        size="lg"
+        dismissible={!isDirty}
+        className="overflow-hidden"
+        containerClassName="px-4 space-y-8"
       >
         <SheetHeader>
           <SheetTitle>{t("dvdms_configuration")}</SheetTitle>
@@ -520,9 +521,9 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
           </SheetDescription>
         </SheetHeader>
 
-        <div className="px-1 py-5">
-          <Form {...form}>
-            <form onSubmit={onSubmit} className="space-y-8">
+        <Form {...form}>
+          <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+            <SheetBody>
               <div>
                 <h3 className="text-base font-semibold text-gray-900 mb-1">
                   {t("institute_details")}
@@ -545,7 +546,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                             placeholder={t(
                               "eaushadhi_institute_id_placeholder",
                             )}
-                            className="h-9"
                             {...field}
                             onChange={(e) =>
                               onIdChange(e.target.value, field.onChange)
@@ -568,7 +568,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                         <FormControl>
                           <Input
                             placeholder={t("eaushadhi_user_ref_id_placeholder")}
-                            className="h-9"
                             {...field}
                             onChange={(e) =>
                               onIdChange(e.target.value, field.onChange)
@@ -593,7 +592,6 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                             placeholder={t(
                               "eaushadhi_institute_name_placeholder",
                             )}
-                            className="h-9"
                             {...field}
                           />
                         </FormControl>
@@ -676,7 +674,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                                 </FormLabel>
                                 <FormControl>
                                   <Input
-                                    className="h-9 bg-gray-50 cursor-default"
+                                    className="bg-gray-50 cursor-default"
                                     readOnly
                                     {...field}
                                   />
@@ -728,7 +726,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                                   value={field.value}
                                 >
                                   <FormControl>
-                                    <SelectTrigger className="w-full h-9">
+                                    <SelectTrigger className="w-full">
                                       <SelectValue
                                         placeholder={t("supplier_placeholder")}
                                       />
@@ -880,34 +878,29 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
                   </div>
                 </>
               )}
-
-              <div className="flex justify-end mt-6 gap-3">
-                <SheetClose asChild>
-                  <Button type="button" variant="outline">
-                    {t("cancel")}
-                  </Button>
-                </SheetClose>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={isSaving || isWarningPending}
-                >
-                  {isSaving && <Loader2Icon className="size-4 animate-spin" />}
-                  {isSaving
-                    ? t("saving")
-                    : showMappings
-                      ? t("save_and_close")
-                      : t("save")}
+            </SheetBody>
+            <SheetFooter>
+              <SheetClose asChild>
+                <Button type="button" variant="outline">
+                  {t("cancel")}
                 </Button>
-              </div>
-            </form>
-          </Form>
-        </div>
+              </SheetClose>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={isSaving || isWarningPending}
+              >
+                {isSaving && <Loader2Icon className="size-4 animate-spin" />}
+                {showMappings ? t("save_and_close") : t("save")}
+              </Button>
+            </SheetFooter>
+          </form>
+        </Form>
         <Dialog
           open={isIdChangeWarningOpen}
           onOpenChange={(open) => !open && cancelIdChange()}
         >
-          <DialogContent closeLabel={t("close")}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("dvdms_ids_change_title")}</DialogTitle>
               <DialogDescription>
@@ -939,7 +932,7 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
           open={isMappingWarningOpen}
           onOpenChange={setIsMappingWarningOpen}
         >
-          <DialogContent closeLabel={t("close")}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("dvdms_mapping_change_title")}</DialogTitle>
               <DialogDescription>
@@ -975,4 +968,4 @@ const DvdmsConfigurePage: FC<DvdmsConfigurePageProps> = ({ facilityId }) => {
   );
 };
 
-export default DvdmsConfigurePage;
+export default DvdmsConfigureSheet;

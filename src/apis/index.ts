@@ -186,6 +186,16 @@ export const apis = {
       ),
     detailPath: (supplyDeliveryId: string) =>
       `${apis.supplyDeliveries.path}${supplyDeliveryId}/`,
+    deliveryOrdersPath: "/api/v1/supply_delivery/delivery_orders/",
+    /**
+     * The delivery orders raised against a request order.
+     */
+    listDeliveryOrders: (params: { request_order: string; status?: string }) =>
+      request<{ results: DeliveryOrderRetrieve[] }>(
+        apis.supplyDeliveries.deliveryOrdersPath,
+        HttpMethod.GET,
+        params,
+      ),
   },
   recordOrders: {
     list: (

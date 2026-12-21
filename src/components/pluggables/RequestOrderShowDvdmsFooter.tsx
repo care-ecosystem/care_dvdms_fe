@@ -67,7 +67,6 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
   // skipped and the page is left to core.
   const {
     canUse,
-    canManage,
     isLoading: isPermissionsLoading,
     isError: isPermissionsError,
   } = useDvdmsPermissions(facilityId);
@@ -126,7 +125,7 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
     );
 
   const isDvdmsOrder = canUse && (!!recordOrder || isMappedOrder);
-  const showBar = canManage && isDvdmsOrder;
+  const showBar = isDvdmsOrder;
 
   // Until the lookups settle, or if one fails, the order may still be a DVDMS
   // one: keep delivery creation blocked rather than let one through.
@@ -140,12 +139,12 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
     isSuppliersError ||
     isRecordOrdersError;
 
-  // Only users who can manage DVDMS are held to its flow; until permissions are
+  // Only users who can use DVDMS are held to its flow; until permissions are
   // known, block rather than let one through.
   const blockDelivery =
     isPermissionsLoading ||
     isPermissionsError ||
-    (canManage && (isDvdmsOrder || isUnverified));
+    (canUse && (isDvdmsOrder || isUnverified));
 
   /**
    * Blocks core's "Create Delivery Order" action while the order is being

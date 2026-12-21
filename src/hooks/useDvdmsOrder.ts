@@ -17,7 +17,6 @@ export default function useDvdmsOrder(
 ) {
   const {
     canUse,
-    canManage,
     isLoading: isPermissionsLoading,
     isError: isPermissionsError,
   } = useDvdmsPermissions(facilityId);
@@ -84,7 +83,7 @@ export default function useDvdmsOrder(
     isOrderError || isStoresError || isSuppliersError || isRecordOrdersError;
 
   return {
-    canManage,
+    canUse,
     isPermissionsLoading,
     isPermissionsError,
     requestOrder,

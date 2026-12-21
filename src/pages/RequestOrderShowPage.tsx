@@ -142,7 +142,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   const navigate = useNavigate();
   useShortcutSubContext("facility:inventory");
   const queryClient = useQueryClient();
-  const { canManage } = useDvdmsPermissions(facilityId);
+  const { canUse } = useDvdmsPermissions(facilityId);
 
   const recordBasePath = dvdmsRecordPath(
     facilityId,
@@ -1118,7 +1118,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                     })
               }
               disabled={
-                !canManage ||
+                !canUse ||
                 fetchInwardsMutation.isPending ||
                 isRefreshingInwards
               }
@@ -1169,7 +1169,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
             <Button
               type="button"
               onClick={() => retryRecordOrderMutation.mutate()}
-              disabled={!canManage || retryRecordOrderMutation.isPending}
+              disabled={!canUse || retryRecordOrderMutation.isPending}
             >
               {retryRecordOrderMutation.isPending && (
                 <Loader2Icon className="size-4 animate-spin" />
@@ -1511,7 +1511,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
                           className="w-full sm:w-auto"
                           onClick={() => approveRecordOrderMutation.mutate()}
                           disabled={
-                            !canManage ||
+                            !canUse ||
                             !supplyRequests ||
                             !recordItems ||
                             recordItems.length === 0 ||

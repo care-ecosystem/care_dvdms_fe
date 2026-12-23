@@ -413,8 +413,6 @@
   "subgroup": "Subgroup",
   "submitted": "Submitted",
   "supplier": "Supplier",
-  "supplier_placeholder": "Select a supplier",
-  "supplier_required": "Supplier is required",
   "suppliers": "Suppliers",
   "suppliers_required": "At least one supplier is required",
   "suppliers_subtitle": "Add the supplier codes linked to this facility",

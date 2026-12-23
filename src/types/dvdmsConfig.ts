@@ -6,7 +6,6 @@ export interface DvdmsSupplierMapping {
   eaushadhi_warehouse_id: string;
   eaushadhi_warehouse_name: string;
   location: LocationRead | null;
-  supplier_id: string;
   store_mapping_id?: string;
   supplier_mapping_id?: string;
 }

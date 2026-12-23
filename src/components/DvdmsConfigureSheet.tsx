@@ -32,13 +32,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Form,
   FormControl,
   FormField,
@@ -61,23 +54,19 @@ import { DvdmsInstitutePayload } from "@/types/dvdmsInstitute";
 import { DvdmsLookupStore } from "@/types/dvdmsLookup";
 import { DvdmsStoreMeta } from "@/types/dvdmsStore";
 import { LocationRead } from "@/types/location";
-import { Organization } from "@/types/organization";
 
 const getErrorMessage = (error: unknown) =>
   (error as { message?: string })?.message;
 
 const SHOW_SUBSTORES = true;
 const ID_CHANGE_WARNING_DELAY_MS = 600;
-const SUPPLIER_ORG_TYPE = "product_supplier";
 const EMPTY_STORES: DvdmsLookupStore[] = [];
-const EMPTY_SUPPLIERS: Organization[] = [];
 const EMPTY_MAPPING: DvdmsSupplierMapping = {
   eaushadhi_store_id: "",
   eaushadhi_store_name: "",
   eaushadhi_warehouse_id: "",
   eaushadhi_warehouse_name: "",
   location: null,
-  supplier_id: "",
 };
 
 type DvdmsConfigureSheetProps = {
@@ -211,28 +200,25 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
             form.setValue("mapping.store_mapping_id", created.id);
           }
 
-          if (row.supplier_mapping_id) {
+          // The plug creates the default supplier mapping, so just patching warehouse details 
+          const supplierMappingId =
+            row.supplier_mapping_id ??
+            (
+              await apis.supplierMappings.list(savedInstitute.id, {
+                is_default: true,
+              })
+            ).results[0]?.id;
+          if (supplierMappingId) {
+            // Changing the warehouse id replaces the row, so keep the id the PATCH returns.
             const updated = await apis.supplierMappings.update(
               savedInstitute.id,
-              row.supplier_mapping_id,
+              supplierMappingId,
               {
-                supplier: row.supplier_id,
                 eaushadhi_warehouse_id: row.eaushadhi_warehouse_id,
                 eaushadhi_warehouse_name: row.eaushadhi_warehouse_name,
               },
             );
             form.setValue("mapping.supplier_mapping_id", updated.id);
-          } else if (row.supplier_id) {
-            const created = await apis.supplierMappings.create(
-              savedInstitute.id,
-              {
-                supplier: row.supplier_id,
-                eaushadhi_warehouse_id: row.eaushadhi_warehouse_id,
-                eaushadhi_warehouse_name: row.eaushadhi_warehouse_name,
-                is_default: true,
-              },
-            );
-            form.setValue("mapping.supplier_mapping_id", created.id);
           }
 
           for (const [index, substore] of substores.entries()) {
@@ -317,9 +303,6 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
           requiredIfInstitute,
           t("location_required"),
         ),
-        supplier_id: z
-          .string()
-          .refine(requiredIfInstitute, t("supplier_required")),
         store_mapping_id: z.custom<string | undefined>().optional(),
         supplier_mapping_id: z.custom<string | undefined>().optional(),
       }),
@@ -382,7 +365,6 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
         eaushadhi_warehouse_id: supplier?.eaushadhi_warehouse_id ?? "",
         eaushadhi_warehouse_name: supplier?.eaushadhi_warehouse_name ?? "",
         location: store?.store ?? null,
-        supplier_id: supplier?.supplier?.id ?? "",
         store_mapping_id: store?.id,
         supplier_mapping_id: supplier?.id,
       };
@@ -409,13 +391,6 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     substoreMappingsData,
     supplierMappingsData,
   ]);
-
-  const { data: suppliersData } = useQuery({
-    queryKey: ["dvdms_supplier_organizations"],
-    queryFn: () =>
-      apis.organizations.list({ org_type: SUPPLIER_ORG_TYPE, limit: 100 }),
-  });
-  const supplierOptions = suppliersData?.results ?? EMPTY_SUPPLIERS;
 
   const resetMapping = () => {
     form.setValue("mapping", EMPTY_MAPPING, { shouldDirty: true });
@@ -494,8 +469,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     return (
       row.location?.id !== store?.store?.id ||
       row.eaushadhi_store_id !== (store?.eaushadhi_store_id ?? "") ||
-      row.eaushadhi_warehouse_id !== (supplier?.eaushadhi_warehouse_id ?? "") ||
-      row.supplier_id !== (supplier?.supplier?.id ?? "")
+      row.eaushadhi_warehouse_id !== (supplier?.eaushadhi_warehouse_id ?? "")
     );
   };
 
@@ -705,41 +679,6 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                     placeholder={t("location_placeholder")}
                                   />
                                 </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="mapping.supplier_id"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel
-                                  aria-required
-                                  className="text-xs font-medium text-gray-600"
-                                >
-                                  {t("supplier")}
-                                </FormLabel>
-                                <Select
-                                  onValueChange={field.onChange}
-                                  value={field.value}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger className="w-full">
-                                      <SelectValue
-                                        placeholder={t("supplier_placeholder")}
-                                      />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {supplierOptions.map((org) => (
-                                      <SelectItem key={org.id} value={org.id}>
-                                        {org.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
                                 <FormMessage />
                               </FormItem>
                             )}

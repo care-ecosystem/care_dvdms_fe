@@ -31,7 +31,11 @@ import {
 import { apis } from "@/apis";
 import { I18N_NAMESPACE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { LocationRead, LocationTypeIcons } from "@/types/location";
+import {
+  InventoryUsage,
+  LocationRead,
+  LocationTypeIcons,
+} from "@/types/location";
 
 interface LocationBreadcrumb {
   id: string;
@@ -42,15 +46,24 @@ export type LocationPickerProps = {
   facilityId: string;
   value?: LocationRead | null;
   onValueChange: (location: LocationRead | null) => void;
+  /** Locations spoken for elsewhere: not selectable here. */
+  excludeIds?: string[];
   placeholder?: string;
   disabled?: boolean;
   className?: string;
 };
 
+const SELECTABLE_INVENTORY_USAGES: InventoryUsage[] = ["store", "supplier"];
+
+const isSelectableLocation = (location: LocationRead) =>
+  !!location.inventory_usage &&
+  SELECTABLE_INVENTORY_USAGES.includes(location.inventory_usage);
+
 export const LocationPicker: FC<LocationPickerProps> = ({
   facilityId,
   value,
   onValueChange,
+  excludeIds,
   placeholder,
   disabled = false,
   className,
@@ -94,13 +107,23 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     placeholderData: keepPreviousData,
   });
 
+  // The caller rebuilds this array every render, so the memo keys on contents.
+  const excludeKey = (excludeIds ?? []).join(",");
+  const excluded = useMemo(
+    () => new Set(excludeKey ? excludeKey.split(",") : []),
+    [excludeKey],
+  );
+
+  // An excluded location with children stays listed: dropping it would hide the
+  // only route to the children underneath it. It just cannot be picked.
   const locations = useMemo(
     () =>
       (locationsResponse?.results || []).filter(
         (location) =>
-          location.inventory_usage === "store" || location.has_children,
+          (isSelectableLocation(location) && !excluded.has(location.id)) ||
+          location.has_children,
       ),
-    [locationsResponse?.results],
+    [locationsResponse?.results, excluded],
   );
 
   const resetSearch = () => {
@@ -126,19 +149,18 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     }
   }, [open]);
 
-  const isStoreLocation = (location: LocationRead) =>
-    location.inventory_usage === "store";
-
   const handleLocationSelect = (location: LocationRead) => {
+    const isPickable =
+      isSelectableLocation(location) && !excluded.has(location.id);
     if (location.has_children) {
       setBreadcrumbs((prev) => [
         ...prev,
         { id: location.id, name: location.name },
       ]);
       setCurrentParent(location.id);
-      if (isStoreLocation(location)) onValueChange(location);
+      if (isPickable) onValueChange(location);
       resetSearch();
-    } else if (isStoreLocation(location)) {
+    } else if (isPickable) {
       onValueChange(location);
       setOpen(false);
       resetSearch();
@@ -168,7 +190,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
   const getDisplayValue = () => {
     if (!value) {
       return (
-        <span className="text-gray-500">
+        <span className="truncate text-gray-500">
           {placeholder || t("select_location")}
         </span>
       );
@@ -177,7 +199,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     const Icon = LocationTypeIcons[value.form];
 
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-w-0">
         <Icon className="h-4 w-4 text-gray-500 flex-shrink-0" />
         <span className="truncate">{value.name}</span>
       </div>
@@ -206,7 +228,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
           role="combobox"
           aria-expanded={open}
           className={cn(
-            "justify-between h-9 min-h-9 px-3 py-2 w-full",
+            "justify-between h-9 min-h-9 px-3 py-2 w-full min-w-0",
             "hover:bg-gray-50 hover:text-gray-900",
             "focus:ring-2 focus:ring-gray-300 focus:ring-offset-2",
             "transition-all duration-200",

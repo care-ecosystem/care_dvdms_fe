@@ -135,7 +135,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            "justify-between h-10 min-h-10 w-full px-3 py-2",
+            "justify-between h-10 min-h-10 w-full min-w-0 px-3 py-2",
             "hover:bg-gray-50 hover:text-gray-900",
             disabled && "opacity-50 cursor-not-allowed",
             className,

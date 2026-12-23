@@ -275,6 +275,7 @@
   "location": "Location",
   "location_placeholder": "Select a location",
   "location_required": "Location is required",
+  "main_store": "Main Store",
   "manage_dvdms_config_for": "Manage DVDMS configuration for",
   "mark_as_approved": "Mark as Approved",
   "mark_as_completed": "Mark as Completed",

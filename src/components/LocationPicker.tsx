@@ -31,7 +31,11 @@ import {
 import { apis } from "@/apis";
 import { I18N_NAMESPACE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { LocationRead, LocationTypeIcons } from "@/types/location";
+import {
+  InventoryUsage,
+  LocationRead,
+  LocationTypeIcons,
+} from "@/types/location";
 
 interface LocationBreadcrumb {
   id: string;
@@ -46,6 +50,12 @@ export type LocationPickerProps = {
   disabled?: boolean;
   className?: string;
 };
+
+const SELECTABLE_INVENTORY_USAGES: InventoryUsage[] = ["store", "supplier"];
+
+const isSelectableLocation = (location: LocationRead) =>
+  !!location.inventory_usage &&
+  SELECTABLE_INVENTORY_USAGES.includes(location.inventory_usage);
 
 export const LocationPicker: FC<LocationPickerProps> = ({
   facilityId,
@@ -97,8 +107,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
   const locations = useMemo(
     () =>
       (locationsResponse?.results || []).filter(
-        (location) =>
-          location.inventory_usage === "store" || location.has_children,
+        (location) => isSelectableLocation(location) || location.has_children,
       ),
     [locationsResponse?.results],
   );
@@ -126,9 +135,6 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     }
   }, [open]);
 
-  const isStoreLocation = (location: LocationRead) =>
-    location.inventory_usage === "store";
-
   const handleLocationSelect = (location: LocationRead) => {
     if (location.has_children) {
       setBreadcrumbs((prev) => [
@@ -136,9 +142,9 @@ export const LocationPicker: FC<LocationPickerProps> = ({
         { id: location.id, name: location.name },
       ]);
       setCurrentParent(location.id);
-      if (isStoreLocation(location)) onValueChange(location);
+      if (isSelectableLocation(location)) onValueChange(location);
       resetSearch();
-    } else if (isStoreLocation(location)) {
+    } else if (isSelectableLocation(location)) {
       onValueChange(location);
       setOpen(false);
       resetSearch();
@@ -168,7 +174,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
   const getDisplayValue = () => {
     if (!value) {
       return (
-        <span className="text-gray-500">
+        <span className="truncate text-gray-500">
           {placeholder || t("select_location")}
         </span>
       );
@@ -177,7 +183,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     const Icon = LocationTypeIcons[value.form];
 
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-w-0">
         <Icon className="h-4 w-4 text-gray-500 flex-shrink-0" />
         <span className="truncate">{value.name}</span>
       </div>

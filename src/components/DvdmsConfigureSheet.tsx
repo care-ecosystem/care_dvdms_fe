@@ -200,7 +200,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
             form.setValue("mapping.store_mapping_id", created.id);
           }
 
-          // The plug creates the default supplier mapping, so just patching warehouse details 
+          // The plug creates the default supplier mapping, so just patching warehouse details
           const supplierMappingId =
             row.supplier_mapping_id ??
             (
@@ -596,12 +596,12 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                             control={form.control}
                             name="mapping.eaushadhi_store_id"
                             render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="min-w-0">
                                 <FormLabel
                                   aria-required
                                   className="text-xs font-medium text-gray-600"
                                 >
-                                  {t("eaushadhi_store")}
+                                  {t("main_store")}
                                 </FormLabel>
                                 <FormControl>
                                   <EaushadhiStorePicker
@@ -640,31 +640,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
 
                           <FormField
                             control={form.control}
-                            name="mapping.eaushadhi_warehouse_name"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel className="text-xs font-medium text-gray-600">
-                                  {t("eaushadhi_warehouse_name")}
-                                </FormLabel>
-                                <FormControl>
-                                  <Input
-                                    className="bg-gray-50 cursor-default"
-                                    readOnly
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 w-full">
-                          <FormField
-                            control={form.control}
                             name="mapping.location"
                             render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="min-w-0">
                                 <FormLabel
                                   aria-required
                                   className="text-xs font-medium text-gray-600"
@@ -684,6 +662,31 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                             )}
                           />
                         </div>
+
+                        <FormField
+                          control={form.control}
+                          name="mapping.eaushadhi_warehouse_name"
+                          render={({ field }) => {
+                            // Both are set together from the picked store, so
+                            // the code reads off the form rather than a watch.
+                            const warehouseId = form.getValues(
+                              "mapping.eaushadhi_warehouse_id",
+                            );
+                            return (
+                              <FormItem className="min-w-0">
+                                <FormLabel className="text-xs font-medium text-gray-600">
+                                  {t("eaushadhi_warehouse_name")}
+                                </FormLabel>
+                                {/* Name (code), as the store picker shows it. */}
+                                <p className="truncate text-sm text-gray-900">
+                                  {field.value
+                                    ? `${field.value}${warehouseId ? ` (${warehouseId})` : ""}`
+                                    : "-"}
+                                </p>
+                              </FormItem>
+                            );
+                          }}
+                        />
                       </div>
                     </div>
 
@@ -714,7 +717,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                               control={form.control}
                               name={`substores.${index}.eaushadhi_store_id`}
                               render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="min-w-0">
                                   <FormLabel
                                     aria-required
                                     className="text-xs font-medium text-gray-600"
@@ -750,7 +753,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                               control={form.control}
                               name={`substores.${index}.location`}
                               render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="min-w-0">
                                   <FormLabel
                                     aria-required
                                     className="text-xs font-medium text-gray-600"

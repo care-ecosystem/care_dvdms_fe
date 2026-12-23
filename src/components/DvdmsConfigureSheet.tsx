@@ -279,45 +279,97 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
 
   const formSchema = useMemo(() => {
     const requiredIfInstitute = (value: unknown) => !showMappings || !!value;
-    return z.object({
-      eaushadhi_institute_id: z
-        .string()
-        .trim()
-        .min(1, t("eaushadhi_institute_id_required")),
-      eaushadhi_user_ref_id: z
-        .string()
-        .trim()
-        .min(1, t("eaushadhi_user_ref_id_required")),
-      eaushadhi_institute_name: z
-        .string()
-        .trim()
-        .min(1, t("eaushadhi_institute_name_required")),
-      mapping: z.object({
-        eaushadhi_store_id: z
+    return z
+      .object({
+        eaushadhi_institute_id: z
           .string()
-          .refine(requiredIfInstitute, t("eaushadhi_store_required")),
-        eaushadhi_store_name: z.custom<string>(),
-        eaushadhi_warehouse_id: z.custom<string>(),
-        eaushadhi_warehouse_name: z.custom<string>(),
-        location: z.custom<LocationRead | null>(
-          requiredIfInstitute,
-          t("location_required"),
-        ),
-        store_mapping_id: z.custom<string | undefined>().optional(),
-        supplier_mapping_id: z.custom<string | undefined>().optional(),
-      }),
-      substores: z.array(
-        z.object({
-          eaushadhi_store_id: z.string().min(1, t("eaushadhi_store_required")),
+          .trim()
+          .min(1, t("eaushadhi_institute_id_required")),
+        eaushadhi_user_ref_id: z
+          .string()
+          .trim()
+          .min(1, t("eaushadhi_user_ref_id_required")),
+        eaushadhi_institute_name: z
+          .string()
+          .trim()
+          .min(1, t("eaushadhi_institute_name_required")),
+        mapping: z.object({
+          eaushadhi_store_id: z
+            .string()
+            .refine(requiredIfInstitute, t("eaushadhi_store_required")),
           eaushadhi_store_name: z.custom<string>(),
+          eaushadhi_warehouse_id: z.custom<string>(),
+          eaushadhi_warehouse_name: z.custom<string>(),
           location: z.custom<LocationRead | null>(
-            (value) => !!value,
+            requiredIfInstitute,
             t("location_required"),
           ),
           store_mapping_id: z.custom<string | undefined>().optional(),
+          supplier_mapping_id: z.custom<string | undefined>().optional(),
         }),
-      ),
-    });
+        substores: z.array(
+          z.object({
+            eaushadhi_store_id: z
+              .string()
+              .min(1, t("eaushadhi_store_required")),
+            eaushadhi_store_name: z.custom<string>(),
+            location: z.custom<LocationRead | null>(
+              (value) => !!value,
+              t("location_required"),
+            ),
+            store_mapping_id: z.custom<string | undefined>().optional(),
+          }),
+        ),
+      })
+      .superRefine((values, ctx) => {
+        if (!showMappings) return;
+
+        /**
+         * The pickers already hide what is taken, but filtering cannot be the
+         * whole guard: `uniq_eaushadhi_store_id` is global across institutes, so
+         * a store mapped by another facility is invisible here, and an excluded
+         * location that is also a parent folder stays listed for navigation.
+         * Both land on the row that caused them, so `FormMessage` shows them.
+         */
+        const seenStoreIds = new Set<string>();
+        const seenLocationIds = new Set<string>();
+
+        const rows = [
+          { ...values.mapping, path: ["mapping"] as const },
+          ...values.substores.map((row, index) => ({
+            ...row,
+            path: ["substores", index] as const,
+          })),
+        ];
+
+        for (const row of rows) {
+          const storeId = row.eaushadhi_store_id;
+          if (storeId) {
+            if (seenStoreIds.has(storeId)) {
+              ctx.addIssue({
+                code: "custom",
+                path: [...row.path, "eaushadhi_store_id"],
+                message: t("dvdms_store_already_selected"),
+              });
+            } else {
+              seenStoreIds.add(storeId);
+            }
+          }
+
+          const locationId = row.location?.id;
+          if (locationId) {
+            if (seenLocationIds.has(locationId)) {
+              ctx.addIssue({
+                code: "custom",
+                path: [...row.path, "location"],
+                message: t("location_already_selected"),
+              });
+            } else {
+              seenLocationIds.add(locationId);
+            }
+          }
+        }
+      });
   }, [t, showMappings]);
 
   const form = useForm<DvdmsFacilityConfig>({
@@ -337,6 +389,38 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     remove: removeSubstore,
     replace: replaceSubstores,
   } = useFieldArray({ control: form.control, name: "substores" });
+
+  // Live values: the useFieldArray `fields` are stale for value edits.
+  const watchedMapping = form.watch("mapping");
+  const watchedSubstores = form.watch("substores");
+
+  /**
+   * A DVDMS store maps to exactly one location and a location to one store, so
+   * anything already picked in this form is off the table for the other rows.
+   *
+   * Each picker keeps its OWN current value in its list: `EaushadhiStorePicker`
+   * reads the trigger label back out of the options it was given, so a row that
+   * excluded itself would render blank.
+   */
+  const pickedStoreIds = [
+    watchedMapping?.eaushadhi_store_id,
+    ...(watchedSubstores ?? []).map((row) => row?.eaushadhi_store_id),
+  ].filter(Boolean) as string[];
+
+  const pickedLocationIds = [
+    watchedMapping?.location?.id,
+    ...(watchedSubstores ?? []).map((row) => row?.location?.id),
+  ].filter(Boolean) as string[];
+
+  const storeOptionsExcept = (ownStoreId: string | undefined) =>
+    storeOptions.filter(
+      (option) =>
+        String(option.hstnumStoreId) === ownStoreId ||
+        !pickedStoreIds.includes(String(option.hstnumStoreId)),
+    );
+
+  const locationIdsExcept = (ownLocationId: string | undefined) =>
+    pickedLocationIds.filter((id) => id !== ownLocationId);
 
   useEffect(() => {
     if (!institute || isDirty) return;
@@ -605,7 +689,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                 </FormLabel>
                                 <FormControl>
                                   <EaushadhiStorePicker
-                                    storeOptions={storeOptions}
+                                    storeOptions={storeOptionsExcept(
+                                      field.value,
+                                    )}
                                     value={field.value}
                                     onValueChange={(store) => {
                                       field.onChange(
@@ -654,6 +740,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                     facilityId={facilityId}
                                     value={field.value}
                                     onValueChange={field.onChange}
+                                    excludeIds={locationIdsExcept(
+                                      field.value?.id,
+                                    )}
                                     placeholder={t("location_placeholder")}
                                   />
                                 </FormControl>
@@ -726,7 +815,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                   </FormLabel>
                                   <FormControl>
                                     <EaushadhiStorePicker
-                                      storeOptions={storeOptions}
+                                      storeOptions={storeOptionsExcept(
+                                        field.value,
+                                      )}
                                       value={field.value}
                                       onValueChange={(store) => {
                                         field.onChange(
@@ -765,6 +856,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                       facilityId={facilityId}
                                       value={field.value}
                                       onValueChange={field.onChange}
+                                      excludeIds={locationIdsExcept(
+                                        field.value?.id,
+                                      )}
                                       placeholder={t("location_placeholder")}
                                     />
                                   </FormControl>

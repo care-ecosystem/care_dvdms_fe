@@ -46,6 +46,8 @@ export type LocationPickerProps = {
   facilityId: string;
   value?: LocationRead | null;
   onValueChange: (location: LocationRead | null) => void;
+  /** Locations spoken for elsewhere: not selectable here. */
+  excludeIds?: string[];
   placeholder?: string;
   disabled?: boolean;
   className?: string;
@@ -61,6 +63,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
   facilityId,
   value,
   onValueChange,
+  excludeIds,
   placeholder,
   disabled = false,
   className,
@@ -104,12 +107,23 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     placeholderData: keepPreviousData,
   });
 
+  // The caller rebuilds this array every render, so the memo keys on contents.
+  const excludeKey = (excludeIds ?? []).join(",");
+  const excluded = useMemo(
+    () => new Set(excludeKey ? excludeKey.split(",") : []),
+    [excludeKey],
+  );
+
+  // An excluded location with children stays listed: dropping it would hide the
+  // only route to the children underneath it. It just cannot be picked.
   const locations = useMemo(
     () =>
       (locationsResponse?.results || []).filter(
-        (location) => isSelectableLocation(location) || location.has_children,
+        (location) =>
+          (isSelectableLocation(location) && !excluded.has(location.id)) ||
+          location.has_children,
       ),
-    [locationsResponse?.results],
+    [locationsResponse?.results, excluded],
   );
 
   const resetSearch = () => {
@@ -136,15 +150,17 @@ export const LocationPicker: FC<LocationPickerProps> = ({
   }, [open]);
 
   const handleLocationSelect = (location: LocationRead) => {
+    const isPickable =
+      isSelectableLocation(location) && !excluded.has(location.id);
     if (location.has_children) {
       setBreadcrumbs((prev) => [
         ...prev,
         { id: location.id, name: location.name },
       ]);
       setCurrentParent(location.id);
-      if (isSelectableLocation(location)) onValueChange(location);
+      if (isPickable) onValueChange(location);
       resetSearch();
-    } else if (isSelectableLocation(location)) {
+    } else if (isPickable) {
       onValueChange(location);
       setOpen(false);
       resetSearch();

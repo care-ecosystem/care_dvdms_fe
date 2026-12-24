@@ -26,6 +26,12 @@ both say `care_dvdms` and both are wrong for that purpose.
 - `overrides`: `PrintRequestOrder` → `PrintRequestOrderDvdms`, priority 10, route regex only. Prints
   the DVDMS version for a DVDMS order with a submitted record order, otherwise renders core's print.
   Same rule: `PrintRequestOrder` must be appended to `REACT_MFE_REGISTERED_COMPONENTS`.
+- `overrides`: `RequestOrderTable` → `RequestOrderTableDvdms`, priority 10, route regex matches only the
+  external outgoing list. Renders core's table and adds a "Repeat order" menu to each row. Same rule:
+  `RequestOrderTable` must be appended to `REACT_MFE_REGISTERED_COMPONENTS`.
+- `overrides`: `AddItemsForm` → `AddItemsFormDvdms`, priority 10, route regex matches only the external
+  outgoing order page. Shows the unsaved items of an order made with "Repeat order" for editing, otherwise
+  renders core's form. Same rule: `AddItemsForm` must be appended to `REACT_MFE_REGISTERED_COMPONENTS`.
 - `navItems`: DVDMS
 - `routes` from `src/routes.tsx`
 

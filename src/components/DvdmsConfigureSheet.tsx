@@ -32,13 +32,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Form,
   FormControl,
   FormField,
@@ -61,23 +54,19 @@ import { DvdmsInstitutePayload } from "@/types/dvdmsInstitute";
 import { DvdmsLookupStore } from "@/types/dvdmsLookup";
 import { DvdmsStoreMeta } from "@/types/dvdmsStore";
 import { LocationRead } from "@/types/location";
-import { Organization } from "@/types/organization";
 
 const getErrorMessage = (error: unknown) =>
   (error as { message?: string })?.message;
 
 const SHOW_SUBSTORES = true;
 const ID_CHANGE_WARNING_DELAY_MS = 600;
-const SUPPLIER_ORG_TYPE = "product_supplier";
 const EMPTY_STORES: DvdmsLookupStore[] = [];
-const EMPTY_SUPPLIERS: Organization[] = [];
 const EMPTY_MAPPING: DvdmsSupplierMapping = {
   eaushadhi_store_id: "",
   eaushadhi_store_name: "",
   eaushadhi_warehouse_id: "",
   eaushadhi_warehouse_name: "",
   location: null,
-  supplier_id: "",
 };
 
 type DvdmsConfigureSheetProps = {
@@ -211,28 +200,25 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
             form.setValue("mapping.store_mapping_id", created.id);
           }
 
-          if (row.supplier_mapping_id) {
+          // The plug creates the default supplier mapping, so just patching warehouse details
+          const supplierMappingId =
+            row.supplier_mapping_id ??
+            (
+              await apis.supplierMappings.list(savedInstitute.id, {
+                is_default: true,
+              })
+            ).results[0]?.id;
+          if (supplierMappingId) {
+            // Changing the warehouse id replaces the row, so keep the id the PATCH returns.
             const updated = await apis.supplierMappings.update(
               savedInstitute.id,
-              row.supplier_mapping_id,
+              supplierMappingId,
               {
-                supplier: row.supplier_id,
                 eaushadhi_warehouse_id: row.eaushadhi_warehouse_id,
                 eaushadhi_warehouse_name: row.eaushadhi_warehouse_name,
               },
             );
             form.setValue("mapping.supplier_mapping_id", updated.id);
-          } else if (row.supplier_id) {
-            const created = await apis.supplierMappings.create(
-              savedInstitute.id,
-              {
-                supplier: row.supplier_id,
-                eaushadhi_warehouse_id: row.eaushadhi_warehouse_id,
-                eaushadhi_warehouse_name: row.eaushadhi_warehouse_name,
-                is_default: true,
-              },
-            );
-            form.setValue("mapping.supplier_mapping_id", created.id);
           }
 
           for (const [index, substore] of substores.entries()) {
@@ -293,48 +279,97 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
 
   const formSchema = useMemo(() => {
     const requiredIfInstitute = (value: unknown) => !showMappings || !!value;
-    return z.object({
-      eaushadhi_institute_id: z
-        .string()
-        .trim()
-        .min(1, t("eaushadhi_institute_id_required")),
-      eaushadhi_user_ref_id: z
-        .string()
-        .trim()
-        .min(1, t("eaushadhi_user_ref_id_required")),
-      eaushadhi_institute_name: z
-        .string()
-        .trim()
-        .min(1, t("eaushadhi_institute_name_required")),
-      mapping: z.object({
-        eaushadhi_store_id: z
+    return z
+      .object({
+        eaushadhi_institute_id: z
           .string()
-          .refine(requiredIfInstitute, t("eaushadhi_store_required")),
-        eaushadhi_store_name: z.custom<string>(),
-        eaushadhi_warehouse_id: z.custom<string>(),
-        eaushadhi_warehouse_name: z.custom<string>(),
-        location: z.custom<LocationRead | null>(
-          requiredIfInstitute,
-          t("location_required"),
-        ),
-        supplier_id: z
+          .trim()
+          .min(1, t("eaushadhi_institute_id_required")),
+        eaushadhi_user_ref_id: z
           .string()
-          .refine(requiredIfInstitute, t("supplier_required")),
-        store_mapping_id: z.custom<string | undefined>().optional(),
-        supplier_mapping_id: z.custom<string | undefined>().optional(),
-      }),
-      substores: z.array(
-        z.object({
-          eaushadhi_store_id: z.string().min(1, t("eaushadhi_store_required")),
+          .trim()
+          .min(1, t("eaushadhi_user_ref_id_required")),
+        eaushadhi_institute_name: z
+          .string()
+          .trim()
+          .min(1, t("eaushadhi_institute_name_required")),
+        mapping: z.object({
+          eaushadhi_store_id: z
+            .string()
+            .refine(requiredIfInstitute, t("eaushadhi_store_required")),
           eaushadhi_store_name: z.custom<string>(),
+          eaushadhi_warehouse_id: z.custom<string>(),
+          eaushadhi_warehouse_name: z.custom<string>(),
           location: z.custom<LocationRead | null>(
-            (value) => !!value,
+            requiredIfInstitute,
             t("location_required"),
           ),
           store_mapping_id: z.custom<string | undefined>().optional(),
+          supplier_mapping_id: z.custom<string | undefined>().optional(),
         }),
-      ),
-    });
+        substores: z.array(
+          z.object({
+            eaushadhi_store_id: z
+              .string()
+              .min(1, t("eaushadhi_store_required")),
+            eaushadhi_store_name: z.custom<string>(),
+            location: z.custom<LocationRead | null>(
+              (value) => !!value,
+              t("location_required"),
+            ),
+            store_mapping_id: z.custom<string | undefined>().optional(),
+          }),
+        ),
+      })
+      .superRefine((values, ctx) => {
+        if (!showMappings) return;
+
+        /**
+         * The pickers already hide what is taken, but filtering cannot be the
+         * whole guard: `uniq_eaushadhi_store_id` is global across institutes, so
+         * a store mapped by another facility is invisible here, and an excluded
+         * location that is also a parent folder stays listed for navigation.
+         * Both land on the row that caused them, so `FormMessage` shows them.
+         */
+        const seenStoreIds = new Set<string>();
+        const seenLocationIds = new Set<string>();
+
+        const rows = [
+          { ...values.mapping, path: ["mapping"] as const },
+          ...values.substores.map((row, index) => ({
+            ...row,
+            path: ["substores", index] as const,
+          })),
+        ];
+
+        for (const row of rows) {
+          const storeId = row.eaushadhi_store_id;
+          if (storeId) {
+            if (seenStoreIds.has(storeId)) {
+              ctx.addIssue({
+                code: "custom",
+                path: [...row.path, "eaushadhi_store_id"],
+                message: t("dvdms_store_already_selected"),
+              });
+            } else {
+              seenStoreIds.add(storeId);
+            }
+          }
+
+          const locationId = row.location?.id;
+          if (locationId) {
+            if (seenLocationIds.has(locationId)) {
+              ctx.addIssue({
+                code: "custom",
+                path: [...row.path, "location"],
+                message: t("location_already_selected"),
+              });
+            } else {
+              seenLocationIds.add(locationId);
+            }
+          }
+        }
+      });
   }, [t, showMappings]);
 
   const form = useForm<DvdmsFacilityConfig>({
@@ -354,6 +389,38 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     remove: removeSubstore,
     replace: replaceSubstores,
   } = useFieldArray({ control: form.control, name: "substores" });
+
+  // Live values: the useFieldArray `fields` are stale for value edits.
+  const watchedMapping = form.watch("mapping");
+  const watchedSubstores = form.watch("substores");
+
+  /**
+   * A DVDMS store maps to exactly one location and a location to one store, so
+   * anything already picked in this form is off the table for the other rows.
+   *
+   * Each picker keeps its OWN current value in its list: `EaushadhiStorePicker`
+   * reads the trigger label back out of the options it was given, so a row that
+   * excluded itself would render blank.
+   */
+  const pickedStoreIds = [
+    watchedMapping?.eaushadhi_store_id,
+    ...(watchedSubstores ?? []).map((row) => row?.eaushadhi_store_id),
+  ].filter(Boolean) as string[];
+
+  const pickedLocationIds = [
+    watchedMapping?.location?.id,
+    ...(watchedSubstores ?? []).map((row) => row?.location?.id),
+  ].filter(Boolean) as string[];
+
+  const storeOptionsExcept = (ownStoreId: string | undefined) =>
+    storeOptions.filter(
+      (option) =>
+        String(option.hstnumStoreId) === ownStoreId ||
+        !pickedStoreIds.includes(String(option.hstnumStoreId)),
+    );
+
+  const locationIdsExcept = (ownLocationId: string | undefined) =>
+    pickedLocationIds.filter((id) => id !== ownLocationId);
 
   useEffect(() => {
     if (!institute || isDirty) return;
@@ -382,7 +449,6 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
         eaushadhi_warehouse_id: supplier?.eaushadhi_warehouse_id ?? "",
         eaushadhi_warehouse_name: supplier?.eaushadhi_warehouse_name ?? "",
         location: store?.store ?? null,
-        supplier_id: supplier?.supplier?.id ?? "",
         store_mapping_id: store?.id,
         supplier_mapping_id: supplier?.id,
       };
@@ -409,13 +475,6 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     substoreMappingsData,
     supplierMappingsData,
   ]);
-
-  const { data: suppliersData } = useQuery({
-    queryKey: ["dvdms_supplier_organizations"],
-    queryFn: () =>
-      apis.organizations.list({ org_type: SUPPLIER_ORG_TYPE, limit: 100 }),
-  });
-  const supplierOptions = suppliersData?.results ?? EMPTY_SUPPLIERS;
 
   const resetMapping = () => {
     form.setValue("mapping", EMPTY_MAPPING, { shouldDirty: true });
@@ -494,8 +553,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     return (
       row.location?.id !== store?.store?.id ||
       row.eaushadhi_store_id !== (store?.eaushadhi_store_id ?? "") ||
-      row.eaushadhi_warehouse_id !== (supplier?.eaushadhi_warehouse_id ?? "") ||
-      row.supplier_id !== (supplier?.supplier?.id ?? "")
+      row.eaushadhi_warehouse_id !== (supplier?.eaushadhi_warehouse_id ?? "")
     );
   };
 
@@ -622,16 +680,18 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                             control={form.control}
                             name="mapping.eaushadhi_store_id"
                             render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="min-w-0">
                                 <FormLabel
                                   aria-required
                                   className="text-xs font-medium text-gray-600"
                                 >
-                                  {t("eaushadhi_store")}
+                                  {t("main_store")}
                                 </FormLabel>
                                 <FormControl>
                                   <EaushadhiStorePicker
-                                    storeOptions={storeOptions}
+                                    storeOptions={storeOptionsExcept(
+                                      field.value,
+                                    )}
                                     value={field.value}
                                     onValueChange={(store) => {
                                       field.onChange(
@@ -666,31 +726,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
 
                           <FormField
                             control={form.control}
-                            name="mapping.eaushadhi_warehouse_name"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel className="text-xs font-medium text-gray-600">
-                                  {t("eaushadhi_warehouse_name")}
-                                </FormLabel>
-                                <FormControl>
-                                  <Input
-                                    className="bg-gray-50 cursor-default"
-                                    readOnly
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 w-full">
-                          <FormField
-                            control={form.control}
                             name="mapping.location"
                             render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="min-w-0">
                                 <FormLabel
                                   aria-required
                                   className="text-xs font-medium text-gray-600"
@@ -702,6 +740,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                     facilityId={facilityId}
                                     value={field.value}
                                     onValueChange={field.onChange}
+                                    excludeIds={locationIdsExcept(
+                                      field.value?.id,
+                                    )}
                                     placeholder={t("location_placeholder")}
                                   />
                                 </FormControl>
@@ -709,42 +750,32 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                               </FormItem>
                             )}
                           />
-
-                          <FormField
-                            control={form.control}
-                            name="mapping.supplier_id"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel
-                                  aria-required
-                                  className="text-xs font-medium text-gray-600"
-                                >
-                                  {t("supplier")}
-                                </FormLabel>
-                                <Select
-                                  onValueChange={field.onChange}
-                                  value={field.value}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger className="w-full">
-                                      <SelectValue
-                                        placeholder={t("supplier_placeholder")}
-                                      />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {supplierOptions.map((org) => (
-                                      <SelectItem key={org.id} value={org.id}>
-                                        {org.name}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
                         </div>
+
+                        <FormField
+                          control={form.control}
+                          name="mapping.eaushadhi_warehouse_name"
+                          render={({ field }) => {
+                            // Both are set together from the picked store, so
+                            // the code reads off the form rather than a watch.
+                            const warehouseId = form.getValues(
+                              "mapping.eaushadhi_warehouse_id",
+                            );
+                            return (
+                              <FormItem className="min-w-0">
+                                <FormLabel className="text-xs font-medium text-gray-600">
+                                  {t("eaushadhi_warehouse_name")}
+                                </FormLabel>
+                                {/* Name (code), as the store picker shows it. */}
+                                <p className="truncate text-sm text-gray-900">
+                                  {field.value
+                                    ? `${field.value}${warehouseId ? ` (${warehouseId})` : ""}`
+                                    : "-"}
+                                </p>
+                              </FormItem>
+                            );
+                          }}
+                        />
                       </div>
                     </div>
 
@@ -775,7 +806,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                               control={form.control}
                               name={`substores.${index}.eaushadhi_store_id`}
                               render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="min-w-0">
                                   <FormLabel
                                     aria-required
                                     className="text-xs font-medium text-gray-600"
@@ -784,7 +815,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                   </FormLabel>
                                   <FormControl>
                                     <EaushadhiStorePicker
-                                      storeOptions={storeOptions}
+                                      storeOptions={storeOptionsExcept(
+                                        field.value,
+                                      )}
                                       value={field.value}
                                       onValueChange={(store) => {
                                         field.onChange(
@@ -811,7 +844,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                               control={form.control}
                               name={`substores.${index}.location`}
                               render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="min-w-0">
                                   <FormLabel
                                     aria-required
                                     className="text-xs font-medium text-gray-600"
@@ -823,6 +856,9 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                                       facilityId={facilityId}
                                       value={field.value}
                                       onValueChange={field.onChange}
+                                      excludeIds={locationIdsExcept(
+                                        field.value?.id,
+                                      )}
                                       placeholder={t("location_placeholder")}
                                     />
                                   </FormControl>

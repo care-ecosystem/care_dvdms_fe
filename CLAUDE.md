@@ -42,4 +42,5 @@ both say `care_dvdms` and both are wrong for that purpose.
   @tanstack/react-query, @tanstack/react-router (core dropped raviger), sonner
 
 ## Deliberate deviations
-- (none recorded)
+- `LocationTypeIcons` (`src/types/location.ts`): `ro` is `DoorOpen`, not core's `Home`.
+  Core maps ward, room and house all to `Home`, which made every location row look alike.

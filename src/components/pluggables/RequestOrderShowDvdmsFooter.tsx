@@ -12,14 +12,9 @@ import {
   REQUEST_ORDER_STATUS_POLL_INTERVAL_MS,
 } from "@/lib/constants";
 import { dvdmsRecordPath } from "@/lib/paths";
-import { DeliveryOrderStatus } from "@/types/deliveryOrder";
 import { isOutwardWithDvdms, RecordOrder } from "@/types/recordOrder";
 import { Button } from "@/components/ui/button";
 // import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
-import {
-  ShortcutProvider,
-  useShortcutSubContext,
-} from "@/context/ShortcutContext";
 import useDvdmsOrder from "@/hooks/useDvdmsOrder";
 import { getRecordOrderName } from "@/utils/pluginConfig";
 
@@ -113,19 +108,15 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
       >
         <Base {...props} />
       </div>
-      {/* The bar brings its own shortcut context: it renders inside core's
-          tree, which carries no plugin ShortcutProvider. */}
       {showBar && (
-        <ShortcutProvider>
-          <DvdmsFooterBar
-            facilityId={facilityId}
-            locationId={locationId}
-            requestOrderId={requestOrderId}
-            instituteId={institute?.id}
-            recordOrder={recordOrder}
-            recordOrdersLoaded={recordOrdersLoaded}
-          />
-        </ShortcutProvider>
+        <DvdmsFooterBar
+          facilityId={facilityId}
+          locationId={locationId}
+          requestOrderId={requestOrderId}
+          instituteId={institute?.id}
+          recordOrder={recordOrder}
+          recordOrdersLoaded={recordOrdersLoaded}
+        />
       )}
     </>
   );
@@ -142,7 +133,6 @@ const DvdmsFooterBar: FC<BarProps> = ({
   const { t } = useTranslation(I18N_NAMESPACE);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  useShortcutSubContext("facility:inventory");
 
   // Polled until submitted: core's invalidation after approval has not proved
   // reliable across the plugin boundary.
@@ -175,68 +165,33 @@ const DvdmsFooterBar: FC<BarProps> = ({
   const isSentToDvdms = isOutwardWithDvdms(outwardData?.results?.[0]?.status);
 
   /**
-   * The deliveries raised against this order.
-   */
-  const isRequester = requestOrder?.destination?.id === locationId;
-
-  const deliveryOrdersQueryParams = {
-    request_order: requestOrderId,
-    ...(isRequester && {
-      status: "pending,in_progress,completed",
-    }),
-  };
-
-  const { data: deliveryOrdersData } = useQuery({
-    queryKey: ["deliveryOrders", deliveryOrdersQueryParams],
-    queryFn: () =>
-      apis.supplyDeliveries.listDeliveryOrders(deliveryOrdersQueryParams),
-    enabled: isSentToDvdms,
-  });
-
-  /**
-   * Once a delivery has actually been completed the order has been supplied, Until then action is blocked.
-   */
-  const hasCompletedDelivery = !!deliveryOrdersData?.results?.some(
-    (deliveryOrder) => deliveryOrder.status === DeliveryOrderStatus.completed,
-  );
-
-  /**
-   * Blocks core's "mark as draft / completed / entered in error / abandoned" , if order is sent to dvdms & allows if delivery is completed
+   * Blocks core's "mark as draft / entered in error / abandoned" actions once
+   * the order is with DVDMS.
    */
   useEffect(() => {
     if (!isSentToDvdms) return;
 
-    const blockedActions = [
-      { iconClass: "care-l-pause", message: "order_sent_to_dvdms_locked" }, // mark as draft
-      // Mark as completed is its own message: it is not locked outright, it is
-      // waiting on the DVDMS issues being acknowledged into a delivery.
-      ...(hasCompletedDelivery
-        ? []
-        : [
-            {
-              iconClass: "care-l-play",
-              message: "order_sent_to_dvdms_acknowledge_to_complete",
-            },
-          ]),
-      {
-        iconClass: "care-l-exclamation-circle", // mark as entered in error
-        message: "order_sent_to_dvdms_locked",
-      },
-      { iconClass: "care-l-ban", message: "order_sent_to_dvdms_locked" }, // mark as abandoned
+    const blockedIconClasses = [
+      "care-l-pause", // mark as draft
+      "care-l-exclamation-circle", // mark as entered in error
+      "care-l-ban", // mark as abandoned
     ];
 
     const blockStatusChange = (event: globalThis.MouseEvent) => {
       const target = event.target as HTMLElement | null;
       const menuItem = target?.closest?.('[role="menuitem"]');
       if (!menuItem) return;
-      const blockedAction = blockedActions.find(({ iconClass }) =>
-        menuItem.querySelector(`.${iconClass}`),
-      );
-      if (!blockedAction) return;
+      if (
+        !blockedIconClasses.some((iconClass) =>
+          menuItem.querySelector(`.${iconClass}`),
+        )
+      ) {
+        return;
+      }
 
       event.preventDefault();
       event.stopPropagation();
-      toast.error(t(blockedAction.message));
+      toast.error(t("order_sent_to_dvdms_locked"));
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
@@ -244,7 +199,7 @@ const DvdmsFooterBar: FC<BarProps> = ({
 
     document.addEventListener("click", blockStatusChange, true);
     return () => document.removeEventListener("click", blockStatusChange, true);
-  }, [isSentToDvdms, hasCompletedDelivery, t]);
+  }, [isSentToDvdms, t]);
 
   // Core has no "approved" state for a request order: `pending` is the
   // submitted order, which is what DVDMS accepts. A draft has to be submitted

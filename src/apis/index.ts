@@ -14,7 +14,6 @@ import { LocationRead } from "@/types/location";
 import {
   DeliveryOrderCreatePayload,
   DeliveryOrderRetrieve,
-  DeliveryOrderUpdatePayload,
 } from "@/types/deliveryOrder";
 import { ProductKnowledge, ResourceCategory } from "@/types/productKnowledge";
 import {
@@ -706,23 +705,6 @@ export const apis = {
       request<DeliveryOrderRetrieve>(
         apis.deliveryOrders.listPath(facilityId),
         HttpMethod.POST,
-        { ...payload },
-      ),
-    detailPath: (facilityId: string, deliveryOrderId: string) =>
-      `${apis.deliveryOrders.listPath(facilityId)}${deliveryOrderId}/`,
-    retrieve: (facilityId: string, deliveryOrderId: string) =>
-      request<DeliveryOrderRetrieve>(
-        apis.deliveryOrders.detailPath(facilityId, deliveryOrderId),
-        HttpMethod.GET,
-      ),
-    update: (
-      facilityId: string,
-      deliveryOrderId: string,
-      payload: DeliveryOrderUpdatePayload,
-    ) =>
-      request<DeliveryOrderRetrieve>(
-        apis.deliveryOrders.detailPath(facilityId, deliveryOrderId),
-        HttpMethod.PUT,
         { ...payload },
       ),
   },

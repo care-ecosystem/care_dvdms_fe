@@ -134,11 +134,10 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
   );
 };
 
-/** Context the bar's shortcut is configured under in keyboardShortcuts.json. */
+/** Context the bar's shortcuts are configured under in keyboardShortcuts.json. */
 const SHORTCUT_CONTEXT = "facility:inventory";
 const SEND_TO_DVDMS_ACTION = "link-order-eaushadhi";
 const VIEW_IN_DVDMS_ACTION = "linked-order-eaushadhi";
-
 
 const DvdmsFooterBar: FC<BarProps> = ({
   facilityId,
@@ -324,14 +323,21 @@ const DvdmsFooterBar: FC<BarProps> = ({
       : createRecordOrder();
 
   /**
-   * The bar's action gets the `link-order-eaushadhi` key, 
+   * Sending and viewing are separate actions with their own shortcut keys
    */
-  const actionRef = useRef<() => void>(undefined);
-  actionRef.current = () => {
-    if (canSend) handleClick();
+  const activeAction = recordOrder
+    ? VIEW_IN_DVDMS_ACTION
+    : SEND_TO_DVDMS_ACTION;
+
+  const actionRef = useRef<(action: string) => void>(undefined);
+  actionRef.current = (action) => {
+    if (action === activeAction && canSend) handleClick();
   };
   const shortcutHandlers = useMemo(
-    () => ({ [SEND_TO_DVDMS_ACTION]: () => actionRef.current?.() }),
+    () => ({
+      [SEND_TO_DVDMS_ACTION]: () => actionRef.current?.(SEND_TO_DVDMS_ACTION),
+      [VIEW_IN_DVDMS_ACTION]: () => actionRef.current?.(VIEW_IN_DVDMS_ACTION),
+    }),
     [],
   );
 
@@ -340,8 +346,8 @@ const DvdmsFooterBar: FC<BarProps> = ({
     {},
     shortcutHandlers,
   );
-  const sendShortcutKey = shortcuts.find(
-    (shortcut) => shortcut.action === SEND_TO_DVDMS_ACTION,
+  const activeShortcutKey = shortcuts.find(
+    (shortcut) => shortcut.action === activeAction,
   )?.key;
 
   return (
@@ -396,11 +402,11 @@ const DvdmsFooterBar: FC<BarProps> = ({
               {recordOrder ? t("view_in_dvdms") : t("send_order_to_dvdms")}
               <KeyboardShortcutBadge
                 shortcut={
-                  sendShortcutKey
-                    ? formatKeyboardShortcut(sendShortcutKey)
+                  activeShortcutKey
+                    ? formatKeyboardShortcut(activeShortcutKey)
                     : undefined
                 }
-                actionId={SEND_TO_DVDMS_ACTION}
+                actionId={activeAction}
                 variant="default"
               />
             </Button>

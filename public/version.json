@@ -1,11 +1,19 @@
 {
   "version": "1.0.0",
-  "buildDate": "2026-12-31T12:35:48.529Z",
+  "buildDate": "2026-12-31T12:44:23.572Z",
   "environment": "unknown",
-  "timestamp": 1798720548569,
-  "commitHash": "e74027e",
+  "timestamp": 1798721063614,
+  "commitHash": "615a07b",
   "branch": "patch-fixes",
   "buildHistory": [
+    {
+      "version": "1.0.0",
+      "buildDate": "2026-12-31T12:44:23.572Z",
+      "environment": "unknown",
+      "timestamp": 1798721063614,
+      "commitHash": "615a07b",
+      "branch": "patch-fixes"
+    },
     {
       "version": "1.0.0",
       "buildDate": "2026-12-31T12:35:48.529Z",
@@ -75,14 +83,6 @@
       "buildDate": "2026-12-31T04:53:33.526Z",
       "environment": "unknown",
       "timestamp": 1798692813576,
-      "commitHash": "5274bfe",
-      "branch": "fixes-3"
-    },
-    {
-      "version": "0.1.0",
-      "buildDate": "2026-12-31T04:53:26.740Z",
-      "environment": "unknown",
-      "timestamp": 1798692806800,
       "commitHash": "5274bfe",
       "branch": "fixes-3"
     }

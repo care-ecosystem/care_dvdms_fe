@@ -345,7 +345,7 @@
   "receive_update_stock": "Receive / Update Stock",
   "received_qty": "Received Qty",
   "receiving_status": "Receiving Status",
-  "record_delivery_acknowledging": "Sending to DVDMS",
+  "record_delivery_acknowledging": "Acknowledging to DVDMS",
   "record_delivery_complete_failed": "Failed to mark delivery as completed",
   "record_delivery_completion_started": "Sent to DVDMS. This can take a minute.",
   "record_order_approve_failed": "Failed to send this order to DVDMS",

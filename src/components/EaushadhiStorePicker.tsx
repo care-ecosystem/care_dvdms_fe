@@ -189,7 +189,6 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
             {activeType && (
               <div className="px-3 py-2 border-b">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
                   <CommandInput
                     placeholder={t("eaushadhi_store_search_placeholder")}
                     value={searchQuery}

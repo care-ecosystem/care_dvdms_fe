@@ -8,6 +8,7 @@ export interface DvdmsLookupStore {
   hstnumParentStoreId: number;
   hststrParentStoreName: string;
   parentTypeName: string;
+  is_mapped?: boolean;
 }
 
 export interface DvdmsLookupGroup {

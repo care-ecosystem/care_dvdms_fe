@@ -1,6 +1,7 @@
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Folder,
   FolderOpen,
@@ -178,7 +179,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
                 onClick={handleBackToTypes}
                 className="h-6 px-2 text-xs hover:bg-white"
               >
-                <Home className="h-3 w-3 mr-1" />
+                <ChevronLeft className="h-3 w-3 mr-1" />
                 {t("eaushadhi_store_type_back")}
               </Button>
             </div>

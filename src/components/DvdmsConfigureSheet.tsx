@@ -432,42 +432,49 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     });
   }, [institute, isDirty]);
 
-  const applySavedMappings = () => {
+  /** What is saved on the server, shaped for the form. */
+  const savedMappings = () => {
+    const store = defaultStoreMappingsData?.results[0];
+    const supplier = supplierMappingsData?.results[0];
+    const mapping: DvdmsSupplierMapping =
+      store || supplier
+        ? {
+            eaushadhi_store_id: store?.eaushadhi_store_id ?? "",
+            eaushadhi_store_name: store?.eaushadhi_store_name ?? "",
+            eaushadhi_warehouse_id: supplier?.eaushadhi_warehouse_id ?? "",
+            eaushadhi_warehouse_name: supplier?.eaushadhi_warehouse_name ?? "",
+            location: store?.store ?? null,
+            store_mapping_id: store?.id,
+            supplier_mapping_id: supplier?.id,
+          }
+        : EMPTY_MAPPING;
+    return {
+      mapping,
+      substores: (substoreMappingsData?.results ?? []).map((s) => ({
+        eaushadhi_store_id: s.eaushadhi_store_id,
+        eaushadhi_store_name: s.eaushadhi_store_name,
+        location: s.store,
+        store_mapping_id: s.id,
+      })),
+    };
+  };
+
+  /**
+   * Hydrate through `reset`, not `setValue`: `setValue` does not refresh the
+   * field array the substore rows render from, so saved substores stayed
+   * invisible until "Add Substore" rebuilt it. `reset` also rebases
+   * `defaultValues`, which is what makes `isDirty` mean "the user changed
+   * something".
+   */
+  useEffect(() => {
+    if (!institute || isDirty) return;
     if (
       !defaultStoreMappingsData ||
       !substoreMappingsData ||
       !supplierMappingsData
     )
       return;
-
-    const store = defaultStoreMappingsData.results[0];
-    const supplier = supplierMappingsData.results[0];
-    if (store || supplier) {
-      const mapping: DvdmsSupplierMapping = {
-        eaushadhi_store_id: store?.eaushadhi_store_id ?? "",
-        eaushadhi_store_name: store?.eaushadhi_store_name ?? "",
-        eaushadhi_warehouse_id: supplier?.eaushadhi_warehouse_id ?? "",
-        eaushadhi_warehouse_name: supplier?.eaushadhi_warehouse_name ?? "",
-        location: store?.store ?? null,
-        store_mapping_id: store?.id,
-        supplier_mapping_id: supplier?.id,
-      };
-      form.setValue("mapping", mapping);
-    }
-    form.setValue(
-      "substores",
-      substoreMappingsData.results.map((s) => ({
-        eaushadhi_store_id: s.eaushadhi_store_id,
-        eaushadhi_store_name: s.eaushadhi_store_name,
-        location: s.store,
-        store_mapping_id: s.id,
-      })),
-    );
-  };
-
-  useEffect(() => {
-    if (!institute || isDirty) return;
-    applySavedMappings();
+    form.reset({ ...form.getValues(), ...savedMappings() });
   }, [
     institute,
     isDirty,
@@ -496,7 +503,11 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     ID_FIELDS.some(hasFieldChanged) && !areMappingsCleared;
 
   const restoreMappings = () => {
-    applySavedMappings();
+    // Not a `reset`: this runs mid-edit, so it must put the mapping back
+    // without discarding an unsaved institute name alongside it.
+    const saved = savedMappings();
+    form.setValue("mapping", saved.mapping);
+    replaceSubstores(saved.substores);
     setAreMappingsCleared(false);
   };
 
@@ -545,15 +556,21 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     );
   };
 
+  /**
+   * The warning is about changing a mapping that already exists, so it keys
+   * off the saved store mapping alone: a facility being set up for the first
+   * time has none. The default supplier mapping is not a usable signal — the
+   * backend creates one with an empty warehouse the moment the institute is
+   * created. The warehouse itself is derived from the picked store, so it can
+   * never differ on its own either.
+   */
   const isSavedMappingChanged = () => {
     const store = defaultStoreMappingsData?.results[0];
-    const supplier = supplierMappingsData?.results[0];
-    if (!showMappings || (!store && !supplier)) return false;
+    if (!showMappings || !store) return false;
     const row = form.getValues("mapping");
     return (
-      row.location?.id !== store?.store?.id ||
-      row.eaushadhi_store_id !== (store?.eaushadhi_store_id ?? "") ||
-      row.eaushadhi_warehouse_id !== (supplier?.eaushadhi_warehouse_id ?? "")
+      row.location?.id !== store.store?.id ||
+      row.eaushadhi_store_id !== (store.eaushadhi_store_id ?? "")
     );
   };
 
@@ -924,7 +941,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
               <Button
                 type="submit"
                 variant="primary"
-                disabled={isSaving || isWarningPending}
+                disabled={isSaving || isWarningPending || !isDirty}
               >
                 {isSaving && <Loader2Icon className="size-4 animate-spin" />}
                 {showMappings ? t("save_and_close") : t("save")}

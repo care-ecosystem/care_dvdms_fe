@@ -33,6 +33,7 @@ import { I18N_NAMESPACE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import {
   InventoryUsage,
+  LocationForm,
   LocationRead,
   LocationTypeIcons,
 } from "@/types/location";
@@ -40,6 +41,7 @@ import {
 interface LocationBreadcrumb {
   id: string;
   name: string;
+  form: LocationForm;
 }
 
 export type LocationPickerProps = {
@@ -137,7 +139,11 @@ export const LocationPicker: FC<LocationPickerProps> = ({
       let current: LocationRead | null | undefined = value.parent;
 
       while (current?.id) {
-        breadcrumbChain.unshift({ id: current.id, name: current.name });
+        breadcrumbChain.unshift({
+          id: current.id,
+          name: current.name,
+          form: current.form,
+        });
         current = current.parent;
       }
 
@@ -155,7 +161,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     if (location.has_children) {
       setBreadcrumbs((prev) => [
         ...prev,
-        { id: location.id, name: location.name },
+        { id: location.id, name: location.name, form: location.form },
       ]);
       setCurrentParent(location.id);
       if (isPickable) onValueChange(location);
@@ -206,10 +212,19 @@ export const LocationPicker: FC<LocationPickerProps> = ({
     );
   };
 
-  const getCurrentLevelTitle = () => {
-    if (breadcrumbs.length === 0) return t("root");
-    return breadcrumbs[breadcrumbs.length - 1]?.name || t("root");
-  };
+  const currentLevel = breadcrumbs[breadcrumbs.length - 1];
+
+  const getCurrentLevelTitle = () => currentLevel?.name || t("root");
+
+  /**
+   * `Home` means the root of the tree, so it belongs on the header only while
+   * the header says "Root" — drilled in, the header names a location and takes
+   * that location's own icon. The breadcrumb button below keeps `Home`: it
+   * really does go back to the root.
+   */
+  const CurrentLevelIcon = currentLevel
+    ? LocationTypeIcons[currentLevel.form]
+    : Home;
 
   return (
     <Popover
@@ -259,7 +274,7 @@ export const LocationPicker: FC<LocationPickerProps> = ({
           <div className="px-4 py-3 border-b bg-gray-50">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Home className="h-4 w-4 text-gray-500 shrink-0" />
+                <CurrentLevelIcon className="h-4 w-4 text-gray-500 shrink-0" />
                 <span className="text-sm font-medium text-gray-600 truncate">
                   {getCurrentLevelTitle()}
                 </span>
@@ -318,7 +333,6 @@ export const LocationPicker: FC<LocationPickerProps> = ({
           <Command className="border-0">
             <div className="px-3 py-2 border-b">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
                 <CommandInput
                   placeholder={t("search_locations")}
                   value={searchQuery}

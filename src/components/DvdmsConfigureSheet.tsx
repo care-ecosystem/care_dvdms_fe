@@ -23,6 +23,7 @@ import { LocationPicker } from "@/components/LocationPicker";
 import { EaushadhiStorePicker } from "@/components/EaushadhiStorePicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -144,6 +145,13 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
       apis.supplierMappings.list(institute!.id, { is_default: true }),
     enabled: hasInstitute,
   });
+
+  /**
+   * The CARE organisation this facility's DVDMS orders are raised against. It
+   * comes from the default supplier mapping, not from the picked store, so it
+   * does not change when the main store changes.
+   */
+  const defaultSupplierName = supplierMappingsData?.results[0]?.supplier?.name;
 
   const { mutate: saveInstitute, isPending: isSaving } = useMutation({
     mutationFn: async (payload: DvdmsInstitutePayload) => {
@@ -775,30 +783,44 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
                           />
                         </div>
 
-                        <FormField
-                          control={form.control}
-                          name="mapping.eaushadhi_warehouse_name"
-                          render={({ field }) => {
-                            // Both are set together from the picked store, so
-                            // the code reads off the form rather than a watch.
-                            const warehouseId = form.getValues(
-                              "mapping.eaushadhi_warehouse_id",
-                            );
-                            return (
-                              <FormItem className="min-w-0">
-                                <FormLabel className="text-xs font-medium text-gray-600">
-                                  {t("eaushadhi_warehouse_name")}
-                                </FormLabel>
-                                {/* Name (code), as the store picker shows it. */}
-                                <p className="truncate text-sm text-gray-900">
-                                  {field.value
-                                    ? `${field.value}${warehouseId ? ` (${warehouseId})` : ""}`
-                                    : "-"}
-                                </p>
-                              </FormItem>
-                            );
-                          }}
-                        />
+                        <div className="grid grid-cols-2 gap-3 w-full">
+                          <FormField
+                            control={form.control}
+                            name="mapping.eaushadhi_warehouse_name"
+                            render={({ field }) => {
+                              // Both are set together from the picked store, so
+                              // the code reads off the form rather than a watch.
+                              const warehouseId = form.getValues(
+                                "mapping.eaushadhi_warehouse_id",
+                              );
+                              return (
+                                <FormItem className="min-w-0">
+                                  <FormLabel className="text-xs font-medium text-gray-600">
+                                    {t("eaushadhi_warehouse_name")}
+                                  </FormLabel>
+                                  {/* Name (code), as the store picker shows it. */}
+                                  <p className="truncate text-sm text-gray-900">
+                                    {field.value
+                                      ? `${field.value}${warehouseId ? ` (${warehouseId})` : ""}`
+                                      : "-"}
+                                  </p>
+                                </FormItem>
+                              );
+                            }}
+                          />
+
+                          {/* Not a FormField: the supplier is read-only here
+                              and is not part of the form, and FormLabel needs
+                              FormField context. */}
+                          <div className="grid gap-2 min-w-0">
+                            <Label className="text-xs font-medium text-gray-600">
+                              {t("supplier")}
+                            </Label>
+                            <p className="truncate text-sm text-gray-900">
+                              {defaultSupplierName || "-"}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                     </div>
 

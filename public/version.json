@@ -1,11 +1,19 @@
 {
-  "version": "0.1.0",
-  "buildDate": "2026-12-31T12:15:46.672Z",
+  "version": "1.0.0",
+  "buildDate": "2026-12-31T12:23:37.744Z",
   "environment": "unknown",
-  "timestamp": 1798719346714,
-  "commitHash": "6ecdab1",
+  "timestamp": 1798719817785,
+  "commitHash": "9dfc0ea",
   "branch": "patch-fixes",
   "buildHistory": [
+    {
+      "version": "1.0.0",
+      "buildDate": "2026-12-31T12:23:37.744Z",
+      "environment": "unknown",
+      "timestamp": 1798719817785,
+      "commitHash": "9dfc0ea",
+      "branch": "patch-fixes"
+    },
     {
       "version": "0.1.0",
       "buildDate": "2026-12-31T12:15:46.672Z",

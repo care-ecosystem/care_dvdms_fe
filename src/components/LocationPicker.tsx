@@ -333,7 +333,6 @@ export const LocationPicker: FC<LocationPickerProps> = ({
           <Command className="border-0">
             <div className="px-3 py-2 border-b">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
                 <CommandInput
                   placeholder={t("search_locations")}
                   value={searchQuery}

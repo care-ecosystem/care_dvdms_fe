@@ -22,6 +22,15 @@ export const DVDMS_LOOKUP_STALE_TIME_MS = 12 * 60 * 60 * 1_000;
 
 export const DVDMS_SCHEMA_VERSION = "1";
 
+/**
+ * Turns the "Repeat order" button off everywhere. It gates both entry points —
+ * the menu on the DVDMS record order rows and the `RequestOrderTable` override
+ * that adds the same menu to core's external outgoing list — along with the
+ * `AddItemsForm` override, which only exists to edit the items a repeated
+ * order starts with. Set it back to `true` to bring the feature back.
+ */
+export const REPEAT_ORDER_ENABLED = false;
+
 export const DISCARDED_RECORD_ORDER_STATUSES: string[] = [
   "entered_in_error",
   "abandoned",

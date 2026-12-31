@@ -412,12 +412,18 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     ...(watchedSubstores ?? []).map((row) => row?.location?.id),
   ].filter(Boolean) as string[];
 
+  const savedStoreIds = [
+    ...(defaultStoreMappingsData?.results ?? []),
+    ...(substoreMappingsData?.results ?? []),
+  ].map((mapping) => mapping.eaushadhi_store_id);
+
   const storeOptionsExcept = (ownStoreId: string | undefined) =>
-    storeOptions.filter(
-      (option) =>
-        String(option.hstnumStoreId) === ownStoreId ||
-        !pickedStoreIds.includes(String(option.hstnumStoreId)),
-    );
+    storeOptions.filter((option) => {
+      const id = String(option.hstnumStoreId);
+      if (id === ownStoreId) return true;
+      if (pickedStoreIds.includes(id)) return false;
+      return !option.is_mapped || savedStoreIds.includes(id);
+    });
 
   const locationIdsExcept = (ownLocationId: string | undefined) =>
     pickedLocationIds.filter((id) => id !== ownLocationId);

@@ -73,7 +73,6 @@ import {
   DvdmsErrorCode,
   DvdmsIndentStatus,
   RecordOrder,
-  RecordDeliveryStatus,
   RecordOrderOutward,
   dvdmsErrorKey,
   toDvdmsIndentStatusKey,
@@ -86,7 +85,9 @@ import {
 import { DvdmsLookupGroup, DvdmsLookupSubgroup } from "@/types/dvdmsLookup";
 import { listAllBatched } from "@/lib/listAllBatched";
 import useDvdmsPermissions from "@/hooks/useDvdmsPermissions";
-import useRecordInwardDeliveries from "@/hooks/useRecordInwardDeliveries";
+import useRecordInwardDeliveries, {
+  areAllIssuesDelivered,
+} from "@/hooks/useRecordInwardDeliveries";
 
 type RequestOrderShowPageProps = {
   facilityId: string;
@@ -410,17 +411,10 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
     (isOutwardEnabled && isOutwardPending) ||
     isInwardsLoading;
 
-  const areAllIssuesDelivered =
-    dvdmsIssues.length > 0 &&
-    dvdmsIssues.every((issue) => {
-      const deliveries = deliveriesByInwardId.get(issue.id) ?? [];
-      return (
-        deliveries.length > 0 &&
-        deliveries.every(
-          (delivery) => delivery.status === RecordDeliveryStatus.acknowledged,
-        )
-      );
-    });
+  const allIssuesDelivered = areAllIssuesDelivered(
+    dvdmsIssues,
+    deliveriesByInwardId,
+  );
 
   const existingItemBySupplyRequestId = useMemo(
     () =>
@@ -1049,7 +1043,7 @@ const RequestOrderShowPageContent: FC<RequestOrderShowPageProps> = ({
   const isFailedStatus = displayStatus === "failed";
 
   const canMarkAsCompleted =
-    areAllIssuesDelivered &&
+    allIssuesDelivered &&
     !!recordOrderStatus &&
     ![
       "draft",

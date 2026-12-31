@@ -16,6 +16,9 @@ import { isOutwardWithDvdms, RecordOrder } from "@/types/recordOrder";
 import { Button } from "@/components/ui/button";
 // import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
 import useDvdmsOrder from "@/hooks/useDvdmsOrder";
+import useRecordInwardDeliveries, {
+  areAllIssuesDelivered,
+} from "@/hooks/useRecordInwardDeliveries";
 import { getRecordOrderName } from "@/utils/pluginConfig";
 
 type RequestOrderShowProps = {
@@ -162,11 +165,29 @@ const DvdmsFooterBar: FC<BarProps> = ({
   /**
    * A record order still in draft or pending, or one whose push failed, leaves core's own actions alone.
    */
-  const isSentToDvdms = isOutwardWithDvdms(outwardData?.results?.[0]?.status);
+  const outward = outwardData?.results?.[0];
+  const isSentToDvdms = isOutwardWithDvdms(outward?.status);
 
   /**
-   * Blocks core's "mark as draft / entered in error / abandoned" actions once
-   * the order is with DVDMS.
+   * The deliveries raised against this order.
+   */
+  const { inwardRecords, deliveriesByInwardId } = useRecordInwardDeliveries(
+    instituteId,
+    outward?.id,
+  );
+
+  /**
+   * Until every DVDMS issue has been acknowledged the order has not actually
+   * been supplied, so completing it in CARE would be a lie. This is the same
+   * condition the DVDMS record order page puts on its own "Mark as completed".
+   */
+  const hasCompletedDelivery = areAllIssuesDelivered(
+    inwardRecords,
+    deliveriesByInwardId,
+  );
+
+  /**
+   * Blocks core's "mark as draft / completed / entered in error / abandoned" , if order is sent to dvdms & allows if delivery is completed
    */
   useEffect(() => {
     if (!isSentToDvdms) return;

@@ -32,6 +32,10 @@ both say `care_dvdms` and both are wrong for that purpose.
 - `overrides`: `AddItemsForm` → `AddItemsFormDvdms`, priority 10, route regex matches only the external
   outgoing order page. Shows the unsaved items of an order made with "Repeat order" for editing, otherwise
   renders core's form. Same rule: `AddItemsForm` must be appended to `REACT_MFE_REGISTERED_COMPONENTS`.
+- The last two are gated on `REPEAT_ORDER_ENABLED` in `src/lib/constants.ts`, which is
+  currently **false**, so they are not registered and "Repeat order" is off. The same flag
+  hides the menu `RecordOrderTable` puts on the DVDMS record order rows — that is a second,
+  separate entry point, easy to miss. Flip the flag to bring the whole feature back.
 - `navItems`: DVDMS
 - `routes` from `src/routes.tsx`
 

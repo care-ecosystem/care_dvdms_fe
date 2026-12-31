@@ -22,6 +22,11 @@ export const DVDMS_LOOKUP_STALE_TIME_MS = 12 * 60 * 60 * 1_000;
 
 export const DVDMS_SCHEMA_VERSION = "1";
 
+/**
+ * Turns the "Repeat order" button off everywhere. It enables to copy order
+ */
+export const REPEAT_ORDER_ENABLED = false;
+
 export const DISCARDED_RECORD_ORDER_STATUSES: string[] = [
   "entered_in_error",
   "abandoned",

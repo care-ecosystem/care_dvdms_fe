@@ -3,7 +3,7 @@ import { FC, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Eye, PackageIcon } from "lucide-react";
 
-import { I18N_NAMESPACE } from "@/lib/constants";
+import { I18N_NAMESPACE, REPEAT_ORDER_ENABLED } from "@/lib/constants";
 import { careExternalOrderPath, dvdmsRecordPath } from "@/lib/paths";
 import { formatDate, formatUserName } from "@/lib/utils";
 import { TableSkeleton } from "@/components/SkeletonLoading";
@@ -44,7 +44,8 @@ type RecordOrderTableProps = {
 };
 
 /**
- * Table of DVDMS record orders with a "Repeat order" menu on each row.
+ * Table of DVDMS record orders, with a "Repeat order" menu on each row when
+ * {@link REPEAT_ORDER_ENABLED} is on.
  *
  * @param facilityId - Facility the orders belong to.
  * @param locationId - Location used for row links and repeating an order.
@@ -179,9 +180,11 @@ const RecordOrderTable: FC<RecordOrderTableProps> = ({
                       <Eye />
                       {t("see_details")}
                     </Button>
-                    <RepeatOrderMenu
-                      onRepeat={() => setOrderIdToRepeat(order.order.id)}
-                    />
+                    {REPEAT_ORDER_ENABLED && (
+                      <RepeatOrderMenu
+                        onRepeat={() => setOrderIdToRepeat(order.order.id)}
+                      />
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -189,7 +192,7 @@ const RecordOrderTable: FC<RecordOrderTableProps> = ({
           })}
         </TableBody>
       </Table>
-      {orderIdToRepeat && (
+      {REPEAT_ORDER_ENABLED && orderIdToRepeat && (
         <RepeatOrderById
           key={orderIdToRepeat}
           orderId={orderIdToRepeat}

@@ -343,8 +343,17 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
       )}
       {defaultMapping?.eaushadhi_warehouse_name && (
         <p className="text-sm text-gray-500">
-          {t("dvdms_warehouse")}:{" "}
-          <strong>{defaultMapping.eaushadhi_warehouse_name}</strong>
+          {defaultMapping.supplier ? (
+            <>
+              <strong>{defaultMapping.supplier.name}</strong>
+              {` (${t("dvdms_warehouse")}: ${defaultMapping.eaushadhi_warehouse_name})`}
+            </>
+          ) : (
+            <>
+              {t("dvdms_warehouse")}:{" "}
+              <strong>{defaultMapping.eaushadhi_warehouse_name}</strong>
+            </>
+          )}
         </p>
       )}
     </div>

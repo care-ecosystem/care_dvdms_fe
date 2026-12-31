@@ -181,38 +181,52 @@ const DvdmsFooterBar: FC<BarProps> = ({
    * been supplied, so completing it in CARE would be a lie. This is the same
    * condition the DVDMS record order page puts on its own "Mark as completed".
    */
-  const hasCompletedDelivery = areAllIssuesDelivered(
+  const allIssuesAcknowledged = areAllIssuesDelivered(
     inwardRecords,
     deliveriesByInwardId,
   );
 
   /**
-   * Blocks core's "mark as draft / completed / entered in error / abandoned" , if order is sent to dvdms & allows if delivery is completed
+    * Blocks core's "mark as draft / completed / entered in error / abandoned" , if order is sent to dvdms & allows if delivery is completed
    */
   useEffect(() => {
-    if (!isSentToDvdms) return;
-
-    const blockedIconClasses = [
-      "care-l-pause", // mark as draft
-      "care-l-exclamation-circle", // mark as entered in error
-      "care-l-ban", // mark as abandoned
+    const blockedActions = [
+      ...(allIssuesAcknowledged
+        ? []
+        : [
+            {
+              iconClass: "care-l-play", // mark as completed
+              message: isSentToDvdms
+                ? "order_sent_to_dvdms_acknowledge_to_complete"
+                : "order_not_acknowledged_cannot_complete",
+            },
+          ]),
+      ...(isSentToDvdms
+        ? [
+            { iconClass: "care-l-pause", message: "order_sent_to_dvdms_locked" }, // mark as draft
+            {
+              iconClass: "care-l-exclamation-circle", // mark as entered in error
+              message: "order_sent_to_dvdms_locked",
+            },
+            { iconClass: "care-l-ban", message: "order_sent_to_dvdms_locked" }, // mark as abandoned
+          ]
+        : []),
     ];
+
+    if (blockedActions.length === 0) return;
 
     const blockStatusChange = (event: globalThis.MouseEvent) => {
       const target = event.target as HTMLElement | null;
       const menuItem = target?.closest?.('[role="menuitem"]');
       if (!menuItem) return;
-      if (
-        !blockedIconClasses.some((iconClass) =>
-          menuItem.querySelector(`.${iconClass}`),
-        )
-      ) {
-        return;
-      }
+      const blockedAction = blockedActions.find(({ iconClass }) =>
+        menuItem.querySelector(`.${iconClass}`),
+      );
+      if (!blockedAction) return;
 
       event.preventDefault();
       event.stopPropagation();
-      toast.error(t("order_sent_to_dvdms_locked"));
+      toast.error(t(blockedAction.message));
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
@@ -220,7 +234,7 @@ const DvdmsFooterBar: FC<BarProps> = ({
 
     document.addEventListener("click", blockStatusChange, true);
     return () => document.removeEventListener("click", blockStatusChange, true);
-  }, [isSentToDvdms, t]);
+  }, [isSentToDvdms, allIssuesAcknowledged, t]);
 
   // Core has no "approved" state for a request order: `pending` is the
   // submitted order, which is what DVDMS accepts. A draft has to be submitted

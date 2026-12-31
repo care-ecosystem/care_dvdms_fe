@@ -1,5 +1,12 @@
 import { useNavigate } from "@/lib/navigation";
-import { ComponentType, FC, MouseEvent, useEffect } from "react";
+import {
+  ComponentType,
+  FC,
+  MouseEvent,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, Loader2Icon, Send } from "lucide-react";
@@ -11,11 +18,13 @@ import {
   LIST_FETCH_LIMIT,
   REQUEST_ORDER_STATUS_POLL_INTERVAL_MS,
 } from "@/lib/constants";
+import { formatKeyboardShortcut } from "@/lib/keyboardShortcutUtils";
 import { dvdmsRecordPath } from "@/lib/paths";
 import { isOutwardWithDvdms, RecordOrder } from "@/types/recordOrder";
 import { Button } from "@/components/ui/button";
-// import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
+import { KeyboardShortcutBadge } from "@/components/keyboardShortcutComponents";
 import useDvdmsOrder from "@/hooks/useDvdmsOrder";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import useRecordInwardDeliveries, {
   areAllIssuesDelivered,
 } from "@/hooks/useRecordInwardDeliveries";
@@ -124,6 +133,10 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
     </>
   );
 };
+
+/** Context the bar's shortcut is configured under in keyboardShortcuts.json. */
+const SHORTCUT_CONTEXT = "facility:inventory";
+const SEND_TO_DVDMS_ACTION = "link-order-eaushadhi";
 
 const DvdmsFooterBar: FC<BarProps> = ({
   facilityId,
@@ -308,6 +321,39 @@ const DvdmsFooterBar: FC<BarProps> = ({
         )
       : createRecordOrder();
 
+  /**
+   * The bar's action gets the `link-order-eaushadhi` key, for both of its
+   * states — sending the order and, once sent, opening it in DVDMS.
+   *
+   * The plugin's own pages get this from `ShortcutProvider`, but this bar
+   * renders inside core's page, outside that provider, where `useShortcuts`
+   * throws — which is why the badge here was commented out. Registering the
+   * one action directly avoids the provider entirely. The other
+   * `facility:inventory` keys are deliberately left without a handler: the
+   * hook only calls `preventDefault` for an action it has one for, so core's
+   * own shortcuts on this page keep working.
+   */
+  // Through a ref so the handlers object stays stable: the hook re-attaches
+  // its document listeners whenever it changes, and this bar re-renders on a
+  // poll.
+  const actionRef = useRef<() => void>(undefined);
+  actionRef.current = () => {
+    if (canSend) handleClick();
+  };
+  const shortcutHandlers = useMemo(
+    () => ({ [SEND_TO_DVDMS_ACTION]: () => actionRef.current?.() }),
+    [],
+  );
+
+  const { shortcuts } = useKeyboardShortcuts(
+    [SHORTCUT_CONTEXT],
+    {},
+    shortcutHandlers,
+  );
+  const sendShortcutKey = shortcuts.find(
+    (shortcut) => shortcut.action === SEND_TO_DVDMS_ACTION,
+  )?.key;
+
   return (
     <div className="care-dvdms-container">
       {/* Inline max-width, not max-w-xl: the plugin's scoped Tailwind theme
@@ -358,10 +404,17 @@ const DvdmsFooterBar: FC<BarProps> = ({
                 <Send className="mr-2 size-4" />
               )}
               {recordOrder ? t("view_in_dvdms") : t("send_order_to_dvdms")}
-              {/* <ShortcutBadge
-                actionId="link-order-eaushadhi"
+              {/* Not `ShortcutBadge`: that reads the key through
+                  `ShortcutProvider`, which this bar is not inside. */}
+              <KeyboardShortcutBadge
+                shortcut={
+                  sendShortcutKey
+                    ? formatKeyboardShortcut(sendShortcutKey)
+                    : undefined
+                }
+                actionId={SEND_TO_DVDMS_ACTION}
                 variant="primary"
-              /> */}
+              />
             </Button>
           </div>
         </div>

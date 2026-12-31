@@ -134,9 +134,12 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
   );
 };
 
-/** Context the bar's shortcut is configured under in keyboardShortcuts.json. */
+/** Context the bar's shortcuts are configured under in keyboardShortcuts.json. */
 const SHORTCUT_CONTEXT = "facility:inventory";
+/** Before the order has been sent. */
 const SEND_TO_DVDMS_ACTION = "link-order-eaushadhi";
+/** After it has — the bar becomes a link into DVDMS. */
+const VIEW_IN_DVDMS_ACTION = "linked-order-eaushadhi";
 
 const DvdmsFooterBar: FC<BarProps> = ({
   facilityId,
@@ -322,26 +325,34 @@ const DvdmsFooterBar: FC<BarProps> = ({
       : createRecordOrder();
 
   /**
-   * The bar's action gets the `link-order-eaushadhi` key, for both of its
-   * states — sending the order and, once sent, opening it in DVDMS.
+   * Sending and viewing are separate actions with their own keys, so the badge
+   * names whichever one the bar is currently offering.
    *
-   * The plugin's own pages get this from `ShortcutProvider`, but this bar
-   * renders inside core's page, outside that provider, where `useShortcuts`
-   * throws — which is why the badge here was commented out. Registering the
-   * one action directly avoids the provider entirely. The other
+   * The plugin's own pages get their shortcuts from `ShortcutProvider`, but
+   * this bar renders inside core's page, outside that provider, where
+   * `useShortcuts` throws — which is why the badge here was commented out.
+   * Registering the actions directly avoids the provider entirely. The other
    * `facility:inventory` keys are deliberately left without a handler: the
    * hook only calls `preventDefault` for an action it has one for, so core's
    * own shortcuts on this page keep working.
    */
-  // Through a ref so the handlers object stays stable: the hook re-attaches
-  // its document listeners whenever it changes, and this bar re-renders on a
-  // poll.
-  const actionRef = useRef<() => void>(undefined);
-  actionRef.current = () => {
-    if (canSend) handleClick();
+  const activeAction = recordOrder
+    ? VIEW_IN_DVDMS_ACTION
+    : SEND_TO_DVDMS_ACTION;
+
+  // Both keys are registered, but each only does anything in its own state —
+  // "v" must not send an order that has not been sent yet. Routed through a
+  // ref so the handlers object stays stable: the hook re-attaches its document
+  // listeners whenever it changes, and this bar re-renders on a poll.
+  const actionRef = useRef<(action: string) => void>(undefined);
+  actionRef.current = (action) => {
+    if (action === activeAction && canSend) handleClick();
   };
   const shortcutHandlers = useMemo(
-    () => ({ [SEND_TO_DVDMS_ACTION]: () => actionRef.current?.() }),
+    () => ({
+      [SEND_TO_DVDMS_ACTION]: () => actionRef.current?.(SEND_TO_DVDMS_ACTION),
+      [VIEW_IN_DVDMS_ACTION]: () => actionRef.current?.(VIEW_IN_DVDMS_ACTION),
+    }),
     [],
   );
 
@@ -350,8 +361,8 @@ const DvdmsFooterBar: FC<BarProps> = ({
     {},
     shortcutHandlers,
   );
-  const sendShortcutKey = shortcuts.find(
-    (shortcut) => shortcut.action === SEND_TO_DVDMS_ACTION,
+  const activeShortcutKey = shortcuts.find(
+    (shortcut) => shortcut.action === activeAction,
   )?.key;
 
   return (
@@ -408,11 +419,11 @@ const DvdmsFooterBar: FC<BarProps> = ({
                   `ShortcutProvider`, which this bar is not inside. */}
               <KeyboardShortcutBadge
                 shortcut={
-                  sendShortcutKey
-                    ? formatKeyboardShortcut(sendShortcutKey)
+                  activeShortcutKey
+                    ? formatKeyboardShortcut(activeShortcutKey)
                     : undefined
                 }
-                actionId={SEND_TO_DVDMS_ACTION}
+                actionId={activeAction}
                 variant="primary"
               />
             </Button>

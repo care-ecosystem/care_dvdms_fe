@@ -935,7 +935,7 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
               <Button
                 type="submit"
                 variant="primary"
-                disabled={isSaving || isWarningPending}
+                disabled={isSaving || isWarningPending || !isDirty}
               >
                 {isSaving && <Loader2Icon className="size-4 animate-spin" />}
                 {showMappings ? t("save_and_close") : t("save")}

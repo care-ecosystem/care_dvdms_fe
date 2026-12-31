@@ -556,15 +556,21 @@ const DvdmsConfigureSheet: FC<DvdmsConfigureSheetProps> = ({
     );
   };
 
+  /**
+   * The warning is about changing a mapping that already exists, so it keys
+   * off the saved store mapping alone: a facility being set up for the first
+   * time has none. The default supplier mapping is not a usable signal — the
+   * backend creates one with an empty warehouse the moment the institute is
+   * created. The warehouse itself is derived from the picked store, so it can
+   * never differ on its own either.
+   */
   const isSavedMappingChanged = () => {
     const store = defaultStoreMappingsData?.results[0];
-    const supplier = supplierMappingsData?.results[0];
-    if (!showMappings || (!store && !supplier)) return false;
+    if (!showMappings || !store) return false;
     const row = form.getValues("mapping");
     return (
-      row.location?.id !== store?.store?.id ||
-      row.eaushadhi_store_id !== (store?.eaushadhi_store_id ?? "") ||
-      row.eaushadhi_warehouse_id !== (supplier?.eaushadhi_warehouse_id ?? "")
+      row.location?.id !== store.store?.id ||
+      row.eaushadhi_store_id !== (store.eaushadhi_store_id ?? "")
     );
   };
 

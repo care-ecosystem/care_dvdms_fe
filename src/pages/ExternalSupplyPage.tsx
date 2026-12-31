@@ -16,7 +16,7 @@ import DvdmsNotConfigured from "@/components/DvdmsNotConfigured";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
-import RequestOrderTable from "@/components/RequestOrderTable";
+import RecordOrderTable from "@/components/RecordOrderTable";
 import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import MultiFilter from "@/components/ui/multi-filter/MultiFilter";
@@ -343,8 +343,17 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
       )}
       {defaultMapping?.eaushadhi_warehouse_name && (
         <p className="text-sm text-gray-500">
-          {t("dvdms_warehouse")}:{" "}
-          <strong>{defaultMapping.eaushadhi_warehouse_name}</strong>
+          {defaultMapping.supplier ? (
+            <>
+              <strong>{defaultMapping.supplier.name}</strong>
+              {` (${t("dvdms_warehouse")}: ${defaultMapping.eaushadhi_warehouse_name})`}
+            </>
+          ) : (
+            <>
+              {t("dvdms_warehouse")}:{" "}
+              <strong>{defaultMapping.eaushadhi_warehouse_name}</strong>
+            </>
+          )}
         </p>
       )}
     </div>
@@ -425,7 +434,7 @@ const ExternalSupplyPageContent: FC<ExternalSupplyPageProps> = ({
             className="mt-2 space-y-4"
           >
             {renderFilters()}
-            <RequestOrderTable
+            <RecordOrderTable
               facilityId={facilityId}
               locationId={locationId}
               orders={orders}

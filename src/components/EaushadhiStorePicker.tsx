@@ -1,6 +1,7 @@
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Folder,
   FolderOpen,
@@ -178,7 +179,7 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
                 onClick={handleBackToTypes}
                 className="h-6 px-2 text-xs hover:bg-white"
               >
-                <Home className="h-3 w-3 mr-1" />
+                <ChevronLeft className="h-3 w-3 mr-1" />
                 {t("eaushadhi_store_type_back")}
               </Button>
             </div>
@@ -188,7 +189,6 @@ export const EaushadhiStorePicker: FC<EaushadhiStorePickerProps> = ({
             {activeType && (
               <div className="px-3 py-2 border-b">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
                   <CommandInput
                     placeholder={t("eaushadhi_store_search_placeholder")}
                     value={searchQuery}

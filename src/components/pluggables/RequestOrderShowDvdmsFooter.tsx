@@ -1,5 +1,12 @@
 import { useNavigate } from "@/lib/navigation";
-import { ComponentType, FC, MouseEvent, useEffect } from "react";
+import {
+  ComponentType,
+  FC,
+  MouseEvent,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, Loader2Icon, Send } from "lucide-react";
@@ -11,16 +18,13 @@ import {
   LIST_FETCH_LIMIT,
   REQUEST_ORDER_STATUS_POLL_INTERVAL_MS,
 } from "@/lib/constants";
+import { formatKeyboardShortcut } from "@/lib/keyboardShortcutUtils";
 import { dvdmsRecordPath } from "@/lib/paths";
-import { DeliveryOrderStatus } from "@/types/deliveryOrder";
 import { isOutwardWithDvdms, RecordOrder } from "@/types/recordOrder";
 import { Button } from "@/components/ui/button";
-// import { ShortcutBadge } from "@/components/keyboardShortcutComponents";
-import {
-  ShortcutProvider,
-  useShortcutSubContext,
-} from "@/context/ShortcutContext";
+import { KeyboardShortcutBadge } from "@/components/keyboardShortcutComponents";
 import useDvdmsOrder from "@/hooks/useDvdmsOrder";
+import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { getRecordOrderName } from "@/utils/pluginConfig";
 
 type RequestOrderShowProps = {
@@ -113,23 +117,24 @@ const RequestOrderShowDvdmsFooter: FC<Props> = ({ __base: Base, ...props }) => {
       >
         <Base {...props} />
       </div>
-      {/* The bar brings its own shortcut context: it renders inside core's
-          tree, which carries no plugin ShortcutProvider. */}
       {showBar && (
-        <ShortcutProvider>
-          <DvdmsFooterBar
-            facilityId={facilityId}
-            locationId={locationId}
-            requestOrderId={requestOrderId}
-            instituteId={institute?.id}
-            recordOrder={recordOrder}
-            recordOrdersLoaded={recordOrdersLoaded}
-          />
-        </ShortcutProvider>
+        <DvdmsFooterBar
+          facilityId={facilityId}
+          locationId={locationId}
+          requestOrderId={requestOrderId}
+          instituteId={institute?.id}
+          recordOrder={recordOrder}
+          recordOrdersLoaded={recordOrdersLoaded}
+        />
       )}
     </>
   );
 };
+
+/** Context the bar's shortcuts are configured under in keyboardShortcuts.json. */
+const SHORTCUT_CONTEXT = "facility:inventory";
+const SEND_TO_DVDMS_ACTION = "link-order-eaushadhi";
+const VIEW_IN_DVDMS_ACTION = "linked-order-eaushadhi";
 
 const DvdmsFooterBar: FC<BarProps> = ({
   facilityId,
@@ -142,7 +147,6 @@ const DvdmsFooterBar: FC<BarProps> = ({
   const { t } = useTranslation(I18N_NAMESPACE);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  useShortcutSubContext("facility:inventory");
 
   // Polled until submitted: core's invalidation after approval has not proved
   // reliable across the plugin boundary.
@@ -172,57 +176,28 @@ const DvdmsFooterBar: FC<BarProps> = ({
   /**
    * A record order still in draft or pending, or one whose push failed, leaves core's own actions alone.
    */
-  const isSentToDvdms = isOutwardWithDvdms(outwardData?.results?.[0]?.status);
+  const outward = outwardData?.results?.[0];
+  const isSentToDvdms = isOutwardWithDvdms(outward?.status);
 
   /**
-   * The deliveries raised against this order.
-   */
-  const isRequester = requestOrder?.destination?.id === locationId;
-
-  const deliveryOrdersQueryParams = {
-    request_order: requestOrderId,
-    ...(isRequester && {
-      status: "pending,in_progress,completed",
-    }),
-  };
-
-  const { data: deliveryOrdersData } = useQuery({
-    queryKey: ["deliveryOrders", deliveryOrdersQueryParams],
-    queryFn: () =>
-      apis.supplyDeliveries.listDeliveryOrders(deliveryOrdersQueryParams),
-    enabled: isSentToDvdms,
-  });
-
-  /**
-   * Once a delivery has actually been completed the order has been supplied, Until then action is blocked.
-   */
-  const hasCompletedDelivery = !!deliveryOrdersData?.results?.some(
-    (deliveryOrder) => deliveryOrder.status === DeliveryOrderStatus.completed,
-  );
-
-  /**
-   * Blocks core's "mark as draft / completed / entered in error / abandoned" , if order is sent to dvdms & allows if delivery is completed
+   * Blocks core's status actions on a DVDMS order.
    */
   useEffect(() => {
-    if (!isSentToDvdms) return;
-
     const blockedActions = [
-      { iconClass: "care-l-pause", message: "order_sent_to_dvdms_locked" }, // mark as draft
-      // Mark as completed is its own message: it is not locked outright, it is
-      // waiting on the DVDMS issues being acknowledged into a delivery.
-      ...(hasCompletedDelivery
-        ? []
-        : [
-            {
-              iconClass: "care-l-play",
-              message: "order_sent_to_dvdms_acknowledge_to_complete",
-            },
-          ]),
       {
-        iconClass: "care-l-exclamation-circle", // mark as entered in error
-        message: "order_sent_to_dvdms_locked",
+        iconClass: "care-l-play", // mark as completed
+        message: "complete_order_from_dvdms",
       },
-      { iconClass: "care-l-ban", message: "order_sent_to_dvdms_locked" }, // mark as abandoned
+      ...(isSentToDvdms
+        ? [
+            { iconClass: "care-l-pause", message: "order_sent_to_dvdms_locked" }, // mark as draft
+            {
+              iconClass: "care-l-exclamation-circle", // mark as entered in error
+              message: "order_sent_to_dvdms_locked",
+            },
+            { iconClass: "care-l-ban", message: "order_sent_to_dvdms_locked" }, // mark as abandoned
+          ]
+        : []),
     ];
 
     const blockStatusChange = (event: globalThis.MouseEvent) => {
@@ -244,7 +219,7 @@ const DvdmsFooterBar: FC<BarProps> = ({
 
     document.addEventListener("click", blockStatusChange, true);
     return () => document.removeEventListener("click", blockStatusChange, true);
-  }, [isSentToDvdms, hasCompletedDelivery, t]);
+  }, [isSentToDvdms, t]);
 
   // Core has no "approved" state for a request order: `pending` is the
   // submitted order, which is what DVDMS accepts. A draft has to be submitted
@@ -318,6 +293,34 @@ const DvdmsFooterBar: FC<BarProps> = ({
         )
       : createRecordOrder();
 
+  /**
+   * Sending and viewing are separate actions with their own shortcut keys
+   */
+  const activeAction = recordOrder
+    ? VIEW_IN_DVDMS_ACTION
+    : SEND_TO_DVDMS_ACTION;
+
+  const actionRef = useRef<(action: string) => void>(undefined);
+  actionRef.current = (action) => {
+    if (action === activeAction && canSend) handleClick();
+  };
+  const shortcutHandlers = useMemo(
+    () => ({
+      [SEND_TO_DVDMS_ACTION]: () => actionRef.current?.(SEND_TO_DVDMS_ACTION),
+      [VIEW_IN_DVDMS_ACTION]: () => actionRef.current?.(VIEW_IN_DVDMS_ACTION),
+    }),
+    [],
+  );
+
+  const { shortcuts } = useKeyboardShortcuts(
+    [SHORTCUT_CONTEXT],
+    {},
+    shortcutHandlers,
+  );
+  const activeShortcutKey = shortcuts.find(
+    (shortcut) => shortcut.action === activeAction,
+  )?.key;
+
   return (
     <div className="care-dvdms-container">
       {/* Inline max-width, not max-w-xl: the plugin's scoped Tailwind theme
@@ -368,10 +371,15 @@ const DvdmsFooterBar: FC<BarProps> = ({
                 <Send className="mr-2 size-4" />
               )}
               {recordOrder ? t("view_in_dvdms") : t("send_order_to_dvdms")}
-              {/* <ShortcutBadge
-                actionId="link-order-eaushadhi"
-                variant="primary"
-              /> */}
+              <KeyboardShortcutBadge
+                shortcut={
+                  activeShortcutKey
+                    ? formatKeyboardShortcut(activeShortcutKey)
+                    : undefined
+                }
+                actionId={activeAction}
+                variant="default"
+              />
             </Button>
           </div>
         </div>

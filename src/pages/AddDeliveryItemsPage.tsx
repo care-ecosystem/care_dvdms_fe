@@ -70,10 +70,6 @@ import {
   DeliveryItemsFormValues,
   createEmptyDeliveryItem,
 } from "@/types/deliveryItemForm";
-import {
-  DeliveryOrderStatus,
-  FINALISED_DELIVERY_ORDER_STATUSES,
-} from "@/types/deliveryOrder";
 import { Product, ProductStatus } from "@/types/inventory";
 import { ProductKnowledge } from "@/types/productKnowledge";
 import { DvdmsProductMapping } from "@/types/productMapping";
@@ -1273,79 +1269,11 @@ const AddDeliveryItemsPageContent: FC<AddDeliveryItemsPageProps> = ({
     return isSaved;
   };
 
-  /**
-   * CARE counts stock in only from supply deliveries that are `completed`, and
-   * the ones raised while saving rows are `in_progress`, so nothing reaches
-   * inventory until they are completed here.
-   *
-   * Deliveries in any other status are skipped: core rejects a status change
-   * on one already completed, abandoned or entered in error, and a batch is one
-   * transaction, so a single rejection would roll the rest back on a retry.
-   */
-  const completeSupplyDeliveries = async () => {
-    const requests = savedItems
-      .filter(
-        (item) =>
-          item.supply_delivery?.status === SupplyDeliveryStatus.in_progress,
-      )
-      .map((item) => ({
-        reference_id: `complete-supply-delivery-${item.id}`,
-        url: apis.supplyDeliveries.detailPath(item.supply_delivery!.id),
-        method: HttpMethod.PUT,
-        // A record delivery item does not carry the price or extensions, so
-        // the values every delivery raised here is created with are restated
-        // rather than read back: the update replaces what it is not sent.
-        body: {
-          status: SupplyDeliveryStatus.completed,
-          supplied_item_condition:
-            item.supply_delivery!.supplied_item_condition,
-          total_purchase_price: 0,
-          extensions: {},
-        },
-      }));
-
-    // One at a time: an update locks the delivery order, as creation does.
-    for (const batch of chunk(requests, MAX_REQUESTS_PER_BATCH)) {
-      await performBatchRequest({ requests: batch });
-    }
-  };
-
-  /**
-   * The order the deliveries hang off stays open until it is completed, and
-   * core refuses to complete one while any of its supply deliveries is still in
-   * progress ("Finalise Deliveries before completing order"), so this runs
-   * after them.
-   *
-   * It is read first for two reasons: core lets a completed order be cancelled
-   * but not completed again, so a retry would be rejected, and the update
-   * replaces the note and extensions it is not sent.
-   */
-  const completeDeliveryOrder = async () => {
-    const deliveryOrder = await apis.deliveryOrders.retrieve(
-      facilityId,
-      deliveryOrderId,
-    );
-    if (FINALISED_DELIVERY_ORDER_STATUSES.includes(deliveryOrder.status))
-      return;
-
-    await apis.deliveryOrders.update(facilityId, deliveryOrderId, {
-      status: DeliveryOrderStatus.completed,
-      name: deliveryOrder.name,
-      note: deliveryOrder.note,
-      extensions: deliveryOrder.extensions ?? {},
-    });
-  };
-
   const completeRecordDeliveryMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: () => {
       if (!institute?.id || !inwardRecord?.id || !recordDelivery?.id) {
         throw new Error("Missing institute, inward record or record delivery");
       }
-      // Stock first: acknowledging is an external write to DVDMS and cannot be
-      // taken back, so it is left until CARE's own books are settled. A failure
-      // here sends nothing to DVDMS, and the button retries the whole step.
-      await completeSupplyDeliveries();
-      await completeDeliveryOrder();
       return apis.recordInwards.updateDelivery(
         institute.id,
         inwardRecord.id,

@@ -4,7 +4,11 @@ import { apis } from "@/apis";
 import { HttpMethod, PaginatedResponse } from "@/apis/types";
 import { LIST_ALL_PAGE_SIZE } from "@/lib/constants";
 import { listAllBatched } from "@/lib/listAllBatched";
-import { RecordDelivery, RecordInward } from "@/types/recordOrder";
+import {
+  RecordDelivery,
+  RecordDeliveryStatus,
+  RecordInward,
+} from "@/types/recordOrder";
 
 const listAllRecordInwards = (instituteId: string, outwardId: string) =>
   listAllBatched({
@@ -12,6 +16,29 @@ const listAllRecordInwards = (instituteId: string, outwardId: string) =>
     params: { outward_record: outwardId, ordering: "-created_date" },
     fetchFirstPage: (params) => apis.recordInwards.list(instituteId, params),
     getKey: (record) => record.id,
+  });
+
+/**
+ * Every DVDMS issue raised against the order has been received and
+ * acknowledged — what "the delivery is complete" means on this side, and the
+ * condition for the order to be marked completed in CARE.
+ *
+ * Shared so the DVDMS record order page and the lock the plugin puts on core's
+ * own "mark as completed" cannot drift apart.
+ */
+export const areAllIssuesDelivered = (
+  inwardRecords: RecordInward[],
+  deliveriesByInwardId: Map<string, RecordDelivery[]>,
+) =>
+  inwardRecords.length > 0 &&
+  inwardRecords.every((issue) => {
+    const deliveries = deliveriesByInwardId.get(issue.id) ?? [];
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(
+        (delivery) => delivery.status === RecordDeliveryStatus.acknowledged,
+      )
+    );
   });
 
 type UseRecordInwardDeliveriesOptions = {
